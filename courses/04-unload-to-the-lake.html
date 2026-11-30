@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Session 4 of 6. A Redshift UNLOAD that writes into another account's bucket: who owns the file that lands, and why the lake's KMS key policy has to name the warehouse role.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Unload to the lake: S3 and KMS across accounts - learn cross-account data sharing with phoebe">
+<meta property="og:description" content="Session 4 of 6. The file crosses the line, the bucket decides who owns it, and the key policy has to say yes too.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/courses/04-unload-to-the-lake.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Unload to the lake: S3 and KMS across accounts - learn cross-account data sharing with phoebe">
+<meta name="twitter:description" content="Session 4 of 6. UNLOAD across accounts, Object Ownership, and the missing key-policy statement.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Session 4 · Unload to the lake: S3 and KMS across accounts - learn cross-account data sharing with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=2">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-cross-account-data-sharing-with-phoebe</a> / Session 4 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Cross-Account Data Sharing with Phoebe · Session 4 of 6</div>
+    <h1>Unload to the lake: <span class="accent">S3 and KMS</span> across accounts</h1>
+    <p class="sub">Last session the lake read the warehouse live, without a copy. Tonight the warehouse writes a copy: a Redshift UNLOAD that drops Parquet files into a bucket owned by another account. Three things decide whether that works and whether it is safe: which role the UNLOAD runs as, who ends up owning the file that lands, and whether the lake's encryption key agrees to be used by a stranger. That last one is where most cross-account unloads quietly stop.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Stretch</span>
+      <span class="chip audience">Data leaders and analysts who know the lake layers and have met IAM roles</span>
+      <span class="chip audience">Browser only, no AWS account needed</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · UNLOAD, who owns the file, the key policy</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: find the missing statement</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">The question is the same one we carry every session: for this request crossing an account line, did both sides say yes, which side decided, and where is the evidence? Tonight's request is the nightly UNLOAD in the Constructed Ironbark Freight example. The warehouse account (111122223333) runs Redshift; the lake account (444455556666) owns the bucket <code>ironbark-raw-apsoutheast</code> and a customer managed encryption key we call the lake key. One UNLOAD turns out to be two requests, a write to the bucket and a request to the key, and each needs both accounts to agree. Everything runs in the page; nothing touches AWS.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = do it yourself, in the page</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> An UNLOAD statement you can read clause by clause, the Object Ownership setting you would insist on for any bucket another account writes into, and one key-policy statement you wrote yourself that turns a blocked UNLOAD into a landed one. That statement is the second half of rung 4 on the session 6 bench.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers UNLOAD, IAM_ROLE and the two cross-account shapes</span>
+      <h2>UNLOAD into another account's bucket</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">UNLOAD is the Redshift SQL command that runs a query and writes the result to Amazon S3 as files. It never uses your own login to do that: it acts as an IAM role (an identity AWS lets a service borrow) named in the statement. When the bucket belongs to another account, there are two ways to let that role in: name it directly in the other account's policies, or have it hand over to a role that lives in the other account.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 352" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two ways for an UNLOAD to reach the lake bucket. Left, direct grant, Ironbark's choice: the cluster's unload role in the warehouse account 111122223333 has two arrows across the account line, one to the lake bucket policy and one to the lake key policy in account 444455556666; both name the unload role. Right, role chain: RoleA attached to the cluster in the warehouse account assumes RoleB in the lake account, whose trust policy names RoleA; RoleB then writes to the lake bucket in its own account. Orange marks show where each request crosses the account line.">
+        <defs>
+          <filter id="s4aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="401" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s4aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s4aH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s4aS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s4aA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s4aB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s4aN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s4aA" x="30" y="30">A · DIRECT GRANT · IRONBARK'S CHOICE</text>
+        <text class="s4aA" x="450" y="30">B · ROLE CHAIN</text>
+
+        <g filter="url(#s4aSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="50" width="130" height="236" rx="14" transform="rotate(-0.2 95 168)" fill="#FFFFFF"/>
+          <rect x="230" y="50" width="190" height="236" rx="14" transform="rotate(0.2 325 168)" fill="#FFFFFF"/>
+          <rect x="40" y="150" width="110" height="60" rx="10" transform="rotate(-1 95 180)" fill="#FBF0F5"/>
+          <rect x="242" y="115" width="166" height="52" rx="10" transform="rotate(0.8 325 141)" fill="#FBF0F5"/>
+          <rect x="242" y="210" width="166" height="52" rx="10" transform="rotate(-0.7 325 236)" fill="#FBF0F5"/>
+          <path d="M154 170 L236 142" marker-end="url(#s4aAr)"/>
+          <path d="M154 190 L236 234" marker-end="url(#s4aAr)"/>
+          <circle cx="195" cy="156" r="6" fill="#FF9900"/>
+          <circle cx="195" cy="212" r="6" fill="#FF9900"/>
+
+          <rect x="450" y="50" width="140" height="236" rx="14" transform="rotate(0.2 520 168)" fill="#FFFFFF"/>
+          <rect x="660" y="50" width="200" height="236" rx="14" transform="rotate(-0.2 760 168)" fill="#FFFFFF"/>
+          <rect x="462" y="150" width="116" height="60" rx="10" transform="rotate(1 520 180)" fill="#FBF0F5"/>
+          <rect x="672" y="112" width="176" height="52" rx="10" transform="rotate(-0.8 760 138)" fill="#FBF0F5"/>
+          <rect x="672" y="210" width="176" height="52" rx="10" transform="rotate(0.7 760 236)" fill="#FBF0F5"/>
+          <path d="M582 172 L666 140" marker-end="url(#s4aAr)"/>
+          <circle cx="624" cy="156" r="6" fill="#FF9900"/>
+          <path d="M760 168 L760 204" marker-end="url(#s4aAr)"/>
+        </g>
+
+        <text class="s4aH" x="44" y="80">warehouse</text>
+        <text class="s4aS" x="44" y="97">111122223333</text>
+        <text class="s4aH" x="52" y="176">unload role</text>
+        <text class="s4aS" x="52" y="193">cluster role</text>
+        <text class="s4aH" x="244" y="80">lake</text>
+        <text class="s4aS" x="244" y="97">444455556666</text>
+        <text class="s4aH" x="254" y="137">bucket policy</text>
+        <text class="s4aS" x="254" y="154">names the unload role</text>
+        <text class="s4aH" x="254" y="232">lake key policy</text>
+        <text class="s4aS" x="254" y="249">names the unload role</text>
+
+        <text class="s4aH" x="464" y="80">warehouse</text>
+        <text class="s4aS" x="464" y="97">111122223333</text>
+        <text class="s4aH" x="474" y="176">RoleA</text>
+        <text class="s4aS" x="474" y="193">on the cluster</text>
+        <text class="s4aS" x="598" y="206">assumes</text>
+        <text class="s4aH" x="674" y="80">lake</text>
+        <text class="s4aS" x="674" y="97">444455556666</text>
+        <text class="s4aH" x="684" y="134">RoleB</text>
+        <text class="s4aS" x="684" y="151">trust names RoleA</text>
+        <text class="s4aH" x="684" y="232">lake bucket</text>
+        <text class="s4aS" x="684" y="249">same account as RoleB</text>
+
+        <text class="s4aN" x="20" y="318">A: the warehouse role is named in two lake policies. B: each role assumes the next; only RoleA crosses.</text>
+        <text class="s4aS" x="20" y="340">Orange marks a request crossing the account line. Accounts, roles and ids are the Constructed Ironbark Freight example.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - a direct grant puts the warehouse role into two lake policies; a chain hands over to a lake role at the line</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>What UNLOAD does, and what it needs<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Redshift UNLOAD page describes the command as writing query results to S3 files "using Amazon S3 server-side encryption (SSE-S3)" by default. SSE-S3 means S3 encrypts the file with a key S3 manages for you. If you want the file encrypted with a key you control in AWS Key Management Service (KMS), you have to say so in the statement.</p>
+        <table class="clean">
+          <tr><th>Clause</th><th>What it decides</th></tr>
+          <tr><td><code>IAM_ROLE</code></td><td>The role the UNLOAD acts as. Its permissions, plus the bucket owner's, decide whether the write lands.</td></tr>
+          <tr><td><code>ENCRYPTED</code> / <code>ENCRYPTED AUTO</code></td><td>Asks for encryption beyond the default. With AUTO, UNLOAD uses the bucket's default KMS key if it has one, otherwise SSE-S3.</td></tr>
+          <tr><td><code>KMS_KEY_ID</code></td><td>Names the KMS key to use. The page is plain: "If you specify KMS_KEY_ID, you must specify the ENCRYPTED parameter also."</td></tr>
+          <tr><td><code>REGION</code></td><td>"REGION is required when the Amazon S3 bucket isn't in the same AWS Region as the Amazon Redshift database."</td></tr>
+        </table>
+        <p>The user running it needs two things: "at least SELECT privilege on the data in the database is needed, along with permission to write to the Amazon S3 location." Two smaller notes from the same page: "You can't use Amazon S3 access point aliases with the UNLOAD command", and "After April 30, 2026, you won't be able to use client-side encryption for COPY and UNLOAD." That date has passed, so server-side encryption is the only kind to plan for.</p>
+        <p>Here is Ironbark's nightly statement (constructed, illustrative; read it, do not run it):</p>
+        <div class="prompt-box"><span class="label">Ironbark's nightly UNLOAD · constructed, illustrative</span>UNLOAD ('SELECT * FROM shipments WHERE ship_date = CURRENT_DATE - 1')
+TO 's3://ironbark-raw-apsoutheast/warehouse/shipments/'
+IAM_ROLE 'arn:aws:iam::111122223333:role/ironbark-redshift-unload'
+FORMAT AS PARQUET
+ENCRYPTED
+KMS_KEY_ID 'arn:aws:kms:ap-southeast-2:444455556666:key/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';</div>
+        <p>Read it as three promises. The role is the warehouse's own. The destination is the lake's bucket. The key is the lake's key, named by its full ARN (Amazon Resource Name, the unique address of an AWS resource). Each promise has to be kept by someone in the other account.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Two shapes for another account<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>Shape A, direct grant (Ironbark's choice, constructed).</strong> The warehouse cluster's role <code>ironbark-redshift-unload</code> is named by ARN in the lake bucket policy and in the lake key policy. The warehouse also gives that role an identity policy for the bucket and the key. Two hops, both sides on each: the both-sides rule from session 1, twice.</p>
+        <p><strong>Shape B, role chaining.</strong> Redshift's management guide offers a second route: "Each role in the chain assumes the next role in the chain". You list the roles in one string, <code>'arn:aws:iam::&lt;account-a&gt;:role/RoleA,arn:aws:iam::&lt;account-b&gt;:role/RoleB'</code>. Three rules from that page: "The first role in the chain must be a role attached to the cluster"; the role being handed to must trust the role (or account) handing over; and "The entire role chain is enclosed in single quotes and must not contain spaces." RoleB lives in the lake, so its write to the lake bucket is a same-account request.</p>
+        <table class="clean">
+          <tr><th></th><th>Direct grant</th><th>Role chain</th></tr>
+          <tr><td>What the lake writes</td><td>A bucket policy statement and a key policy statement naming a warehouse role</td><td>A role, and a trust policy naming a warehouse role</td></tr>
+          <tr><td>Who crosses the line</td><td>The warehouse role, on every hop</td><td>Only the assume-role step</td></tr>
+        </table>
+        <p>Trust policies and AssumeRole were session 2's subject; <a href="https://phoebefu6.github.io/learn-aws-foundation-with-phoebe/courses/04-roles-trust-and-oidc.html">AWS Foundation, session 4</a> has the basics.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Caution: the chained example that would fail as written<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>AWS's own chaining page shows a cross-account UNLOAD like this (account ids replaced with placeholders so nobody mistakes them for Ironbark's accounts):</p>
+        <div class="prompt-box bad"><span class="label">AWS's chaining example, ids replaced</span>unload ('select * from venue limit 10')
+to 's3://companyb/redshift/venue_pipe_'
+iam_role 'arn:aws:iam::&lt;account-a&gt;:role/RoleA,arn:aws:iam::&lt;account-b&gt;:role/RoleB';</div>
+        <p>The UNLOAD reference page, though, says a statement with LIMIT in the outer SELECT fails. Two AWS pages, two answers. Treat it as a documentation inconsistency rather than picking a side: if you copy the example, move the LIMIT into a nested SELECT, for example <code>select * from venue where venueid in (select venueid from venue order by venueid limit 10)</code>.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>Leave out ENCRYPTED and the lake's key is never asked.</strong> Because the default is SSE-S3, an UNLOAD with no <code>ENCRYPTED</code> clause writes files the lake key never touched. Nothing fails; the files are encrypted, just not under the key the lake's policies were written around. Ironbark's statement names the key on purpose. What the lake's raw layer does with those files once they land is <a href="https://phoebefu6.github.io/learn-medallion-lake-aws-with-phoebe/courses/02-raw-land-it-untouched.html">Medallion Lake, session 2</a>.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers Object Ownership and ACLs</span>
+      <h2>Who owns the file: Object Ownership</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">When one account writes a file into another account's bucket, S3 has to decide who owns that file. The answer is a bucket setting called Object Ownership. It sounds administrative. It decides whether the lake can govern the files the warehouse sends it with its own policies, or has to ask the warehouse for permission on every object.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The same Parquet file written by the warehouse unload role into two lake buckets. Left, in red, a bucket set to Object writer with ACLs on: the file part-0000.parquet is owned by 111122223333, the warehouse, and the lake needs an object ACL grant before it can use it. Right, a bucket set to Bucket owner enforced with ACLs off: the same file, in orange, is owned by 444455556666, the lake, and access is by policy only.">
+        <defs>
+          <filter id="s4bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="412" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s4bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s4bH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s4bL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s4bS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s4bA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s4bR { font: 700 11px Inter, sans-serif; fill: #991B1B; }
+          .s4bB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s4bN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s4bR" x="30" y="28">OBJECT WRITER · ACLs ON · THE WRONG WAY</text>
+        <text class="s4bA" x="460" y="28">BUCKET OWNER ENFORCED · ACLs OFF</text>
+
+        <g filter="url(#s4bSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="40" width="410" height="230" rx="14" transform="rotate(-0.2 225 155)" fill="#FEF2F2" stroke="#991B1B"/>
+          <rect x="40" y="56" width="160" height="48" rx="10" transform="rotate(-1 120 80)" fill="#FFFFFF"/>
+          <rect x="40" y="130" width="370" height="124" rx="12" transform="rotate(0.3 225 192)" fill="#FFFFFF"/>
+          <rect x="60" y="166" width="200" height="70" rx="10" transform="rotate(-0.8 160 201)" fill="#FCA5A5" stroke="#991B1B"/>
+          <path d="M150 108 L150 160" marker-end="url(#s4bAr)"/>
+
+          <rect x="450" y="40" width="410" height="230" rx="14" transform="rotate(0.2 655 155)" fill="#FFFFFF"/>
+          <rect x="470" y="56" width="160" height="48" rx="10" transform="rotate(1 550 80)" fill="#FFFFFF"/>
+          <rect x="470" y="130" width="370" height="124" rx="12" transform="rotate(-0.3 655 192)" fill="#FBF0F5"/>
+          <rect x="490" y="166" width="200" height="70" rx="10" transform="rotate(0.8 590 201)" fill="#FF9900"/>
+          <path d="M580 108 L580 160" marker-end="url(#s4bAr)"/>
+        </g>
+
+        <text class="s4bH" x="54" y="77">unload role</text>
+        <text class="s4bS" x="54" y="94">writer · 111122223333</text>
+        <text class="s4bH" x="290" y="152">lake bucket</text>
+        <text class="s4bH" x="74" y="190">part-0000.parquet</text>
+        <text class="s4bL" x="74" y="207">owner: 111122223333</text>
+        <text class="s4bL" x="74" y="224">the warehouse</text>
+        <text class="s4bR" x="276" y="186">lake needs an</text>
+        <text class="s4bR" x="276" y="202">object ACL grant</text>
+        <text class="s4bR" x="276" y="218">before it can</text>
+        <text class="s4bR" x="276" y="234">pass access on</text>
+
+        <text class="s4bH" x="484" y="77">unload role</text>
+        <text class="s4bS" x="484" y="94">writer · 111122223333</text>
+        <text class="s4bH" x="720" y="152">lake bucket</text>
+        <text class="s4bH" x="504" y="190">part-0000.parquet</text>
+        <text class="s4bL" x="504" y="207">owner: 444455556666</text>
+        <text class="s4bL" x="504" y="224">the lake</text>
+        <text class="s4bB" x="706" y="186">lake owns every</text>
+        <text class="s4bB" x="706" y="202">object; access</text>
+        <text class="s4bB" x="706" y="218">is by policy</text>
+        <text class="s4bB" x="706" y="234">only</text>
+
+        <text class="s4bN" x="20" y="292">Same writer, same file. The bucket's Object Ownership setting, not the writer, decides who owns what lands.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - under Object writer the warehouse owns a file sitting in the lake; under Bucket owner enforced the lake owns it</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Three settings, three owners<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>An ACL (access control list) is S3's older, per-object way of granting access. Object Ownership decides whether ACLs still count, and who owns an object another account uploads.</p>
+        <table class="clean">
+          <tr><th>Setting</th><th>Who owns a file the warehouse writes</th></tr>
+          <tr><td><strong>Bucket owner enforced</strong></td><td>The lake. "ACLs are disabled, and the bucket owner automatically owns and has full control over every object in the bucket." Access is decided by policies only.</td></tr>
+          <tr><td><strong>Bucket owner preferred</strong></td><td>The lake, but only for uploads that carry the <code>bucket-owner-full-control</code> canned ACL; other uploads stay with the writer.</td></tr>
+          <tr><td><strong>Object writer</strong></td><td>The warehouse. "The AWS account that uploads an object owns the object, has full control over it, and can grant other users access to it through ACLs."</td></tr>
+        </table>
+        <p>The S3 guide's main page says "Bucket owner enforced is the default setting for all newly created buckets." For Ironbark's lake bucket (constructed) the setting is Bucket owner enforced, and it is written into the bucket's configuration rather than left to a default.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>What changes when ACLs are off<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Under Bucket owner enforced, ACLs simply stop mattering: "ACLs no longer affect access permissions to your bucket. As a result, access control for your data is based on policies". That is the same bucket policy and identity policy pair you have been reading since session 2.</p>
+        <p>One habit breaks. A writer that still attaches an ACL to its uploads gets refused: such requests "fail and return a <code>400</code> error with the error code <code>AccessControlListNotSupported</code>." If an older pipeline sends custom ACL grants, that is the error it will start throwing when the bucket switches.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Contested: do not rely on a default<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Two AWS pages disagree. The Object Ownership overview says Bucket owner enforced "is the default setting for all newly created buckets." The page "Setting Object Ownership when you create a bucket" still says: "If you don't set Object Ownership when you create a bucket by using the AWS CLI, the default setting will be <code>ObjectWriter</code> (ACLs enabled)."</p>
+        <p>We do not settle which one is current. The practical answer does not depend on it: set Object Ownership explicitly when a bucket is created, and check it on any bucket another account writes into. AWS's What's New posts from April 2023 announced the new defaults for new buckets; they do not say what happened to buckets created earlier, so check those rather than assume.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Turning ACLs back on hands files back<span class="mini">1 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Switching a bucket from Bucket owner enforced back to Object writer is not a neutral undo. Objects other accounts wrote go back to being theirs, and the overview warns: "Objects owned by other accounts use ACLs for permissions, so you can't use policies to grant permissions to these objects." A lake that flips the setting can lose policy control over every file the warehouse ever sent.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The walkthrough that shows the old behaviour.</strong> AWS's S3 Example 3, written for buckets with ACLs on, opens: "By default, the bucket owner doesn't own objects written to a bucket by another AWS account." It then explains that the object owner "must first grant permission to the bucket owner using an object access control list (ACL)" before the bucket owner can pass access on. That is the red panel above, and the reason Ironbark's lake writes its Object Ownership setting down.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers KMS key policies, grants and the AWS managed key</span>
+      <h2>The key policy has to name the other account</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A KMS key is a resource like a bucket, and it has its own resource policy, the key policy. Session 1 noted that key policies are an exception even inside one account: they must explicitly allow access. Across accounts that becomes the place UNLOADs most often stop. The bucket said yes; the key was never asked.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left, the warehouse unload role in account 111122223333 asks for kms:GenerateDataKey; its own identity policy says yes. Right, the lake key's key policy in account 444455556666 as a document with three slots: EnableIAMUserPermissions for 444455556666 root with kms star, which lets the lake delegate through its own IAM and admits no other account; AllowLakeGlueDecrypt for the lake's Glue reader role with kms:Decrypt; and an empty dashed orange slot where a statement naming the warehouse unload role is missing. The role's arrow stops at the empty slot.">
+        <defs>
+          <filter id="s4cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="423" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s4cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s4cH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s4cL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s4cS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s4cA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s4cB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s4cN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s4cA" x="20" y="134">CALLER SIDE · WAREHOUSE</text>
+        <text class="s4cA" x="300" y="30">OWNER SIDE · LAKE KEY POLICY · 444455556666</text>
+
+        <g filter="url(#s4cSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="150" width="190" height="66" rx="10" transform="rotate(-1 115 183)" fill="#FBF0F5"/>
+          <rect x="300" y="42" width="560" height="272" rx="12" transform="rotate(0.2 580 178)" fill="#FFFFFF"/>
+          <rect x="320" y="60" width="520" height="66" rx="8" transform="rotate(-0.4 580 93)" fill="#FBF0F5"/>
+          <rect x="320" y="138" width="520" height="66" rx="8" transform="rotate(0.4 580 171)" fill="#FBF0F5"/>
+          <rect x="320" y="216" width="520" height="82" rx="8" stroke-dasharray="8 6" transform="rotate(-0.3 580 257)" fill="#FF9900"/>
+          <path d="M212 200 L312 254" marker-end="url(#s4cAr)"/>
+        </g>
+
+        <text class="s4cH" x="34" y="173">unload role</text>
+        <text class="s4cS" x="34" y="190">kms:GenerateDataKey</text>
+        <text class="s4cS" x="34" y="206">own account says yes</text>
+        <text class="s4cB" x="20" y="252">stops at the key policy:</text>
+        <text class="s4cB" x="20" y="268">no statement names it</text>
+
+        <text class="s4cH" x="336" y="81">Sid: EnableIAMUserPermissions</text>
+        <text class="s4cS" x="336" y="98">Principal 444455556666:root · Action kms:* · Resource *</text>
+        <text class="s4cB" x="336" y="115">the lake delegates through its own IAM; no other account is admitted</text>
+        <text class="s4cH" x="336" y="159">Sid: AllowLakeGlueDecrypt</text>
+        <text class="s4cS" x="336" y="176">Principal role/ironbark-glue-raw-reader · Action kms:Decrypt</text>
+        <text class="s4cB" x="336" y="193">the lake's own Glue job reads the files</text>
+        <text class="s4cH" x="336" y="241">empty: no statement names role/ironbark-redshift-unload</text>
+        <text class="s4cL" x="336" y="259">build-along fills it: kms:GenerateDataKey for the warehouse role</text>
+        <text class="s4cL" x="336" y="277">owner side says no, so the UNLOAD stops here</text>
+
+        <text class="s4cN" x="20" y="342">The key policy decides who can; the warehouse's IAM policy decides who does. Neither alone is enough.</text>
+        <text class="s4cS" x="20" y="362">Statements are the Constructed Ironbark Freight example; AWS's default key policy writes the first Sid as Enable IAM User Permissions.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - two statements are there, neither names the warehouse, so the owner side of the key says no</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Two policies, two accounts<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The KMS guide states the both-sides rule for keys in one line: "Cross-account access requires permission in the key policy of the KMS key and in an IAM policy in the external user's account." Then it splits the jobs: "The key policy determines who can have access to the KMS key. The IAM policy determines who does have access to the KMS key." And it closes the loophole either way: "Neither the key policy nor the IAM policy alone is sufficient".</p>
+        <table class="clean">
+          <tr><th>Side</th><th>Ironbark statement (constructed)</th><th>Job</th></tr>
+          <tr><td>Owner side, lake key policy</td><td>names <code>role/ironbark-redshift-unload</code> for <code>kms:GenerateDataKey</code></td><td>who can</td></tr>
+          <tr><td>Caller side, warehouse identity policy</td><td><code>UseLakeKeyForUnload</code>, allowing that action on the lake key's ARN</td><td>who does</td></tr>
+        </table>
+        <p>The IAM side cannot reach past the key side: "If the IAM policy lists actions that are not specified in the key policy, those permissions are not effective."</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Why the default statement does not let the warehouse in<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Most keys start with a statement whose Sid is "Enable IAM User Permissions", naming the key's own account root with <code>kms:*</code>. It reads like a wide door. It is not a door to anyone else: it "allows the account to use IAM policies to delegate the permissions specified in the policy statement." The principal is the lake account, so only lake identities can be delegated through it.</p>
+        <p>The KMS key policy page is blunt about the starting point: "No AWS principal, including the account root user or key creator, has any permissions to a KMS key unless they are explicitly allowed". For the warehouse that explicit allow has to be a statement in the lake key policy that names the warehouse role, or the warehouse account.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Writing needs one action, reading another<span class="mini">1 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>From the S3 guide on SSE-KMS (server-side encryption with a KMS key): to upload "you need kms:GenerateDataKey permissions on the key. To download an object encrypted with an AWS KMS key, you need kms:Decrypt permissions for the key." The UNLOAD writes, so it needs GenerateDataKey. The lake's Glue job reads, so it needs Decrypt.</p>
+        <p>Two placement rules: "the AWS KMS keys must be in the same Region as the bucket", and name the key by its full ARN, because "If you use a KMS key alias instead, AWS KMS resolves the key within the requester's account."</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>The AWS managed key cannot cross<span class="mini">1 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>If an upload names no key and the bucket has no default key, S3 uses "the AWS managed key (aws/s3) from the uploading account". Tempting as a shortcut, and a dead end across accounts. The S3 guide says so directly: "Objects encrypted using SSE-KMS with AWS managed keys can't be shared cross-account." And it gives the fix: "If you want to grant cross-account access to your S3 objects, use a customer managed key." That is why Ironbark's lake key is customer managed.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Grants, and what works across the line<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A grant is a second way to let a principal use a key without editing the key policy: "A grant is a policy instrument that allows AWS principals or AWS service principals to use KMS keys in cryptographic operations." Grants can name a principal in another account. They only ever add: "A grant can allow access to a KMS key, but not deny access." A new grant can take a moment to work everywhere; a grant token, returned only by CreateGrant, lets the caller use it immediately.</p>
+        <p>Not everything a key policy allows works across accounts. The KMS guide says "Cross-account permission is effective only for the following operations:" the cryptographic operations (Encrypt, Decrypt, GenerateDataKey and the rest), plus CreateGrant, DescribeKey, GetKeyRotationStatus, GetPublicKey, ListGrants, RetireGrant and RevokeGrant. Allowing the warehouse to schedule the lake key's deletion would have no effect. One more practical surprise: keys in other accounts shared this way do not show up in the caller's KMS console, so the warehouse team will not find the lake key by browsing.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Contested: share or copy<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Tonight's UNLOAD is a copy; session 3's datashare was a share. Both get warehouse data in front of the lake, and teams argue both ways.</p>
+        <table class="clean">
+          <tr><th></th><th>Copy (UNLOAD to the lake)</th><th>Share (Redshift datashare)</th></tr>
+          <tr><td>For it</td><td>The lake owns files it can process with any tool</td><td>Live data, no second copy</td></tr>
+          <tr><td>Against it</td><td>A second copy to govern, and it goes stale between runs</td><td>One more access path to watch; the consumer pays for compute</td></tr>
+        </table>
+        <p>No AWS page read for these sessions ranks one above the other. The session 6 bench prints the copy count next to the arrivals so you can see the trade rather than be told it.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The alias that pointed home.</strong> A warehouse engineer at Ironbark (constructed) writes <code>KMS_KEY_ID 'alias/lake-key'</code> because it is shorter. The KMS guide explains what happens: "If you enter only a key ID or alias name, AWS assumes the KMS key is in your account." The alias is looked up in the warehouse account, where the lake key does not live. The full key ARN in Ironbark's statement is there for a reason.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Find the missing key-policy statement</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">The widget below holds the Constructed Ironbark Freight set-up after the bucket side is done: the warehouse role has its identity policy for the bucket and the key, and the lake bucket policy already names the role. Only the lake key policy is left as the lake team first wrote it. You will run the UNLOAD, read which hop and which side stopped it, write the missing statement, and then try a shortcut that cannot work.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 286" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The unload role in the warehouse makes two hops. Hop 1, write the file: caller gate UnloadToLakeBucket open, owner gate AllowWarehouseUnload open, then the lake bucket with s3:PutObject. Hop 2, encrypt it: caller gate UseLakeKeyForUnload open, owner gate blank and dashed in orange, to be written as AllowWarehouseUnloadKeyUse, then the lake key with kms:GenerateDataKey.">
+        <defs>
+          <filter id="s4dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="434" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s4dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s4dH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s4dL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s4dS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s4dA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s4dB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s4dN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s4dA" x="200" y="32">HOP 1 · WRITE THE FILE</text>
+        <text class="s4dA" x="200" y="152">HOP 2 · ENCRYPT IT</text>
+
+        <g filter="url(#s4dSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="100" width="140" height="80" rx="10" transform="rotate(-1 90 140)" fill="#FBF0F5"/>
+          <rect x="200" y="40" width="220" height="70" rx="10" transform="rotate(0.6 310 75)" fill="#FFFFFF"/>
+          <rect x="450" y="40" width="220" height="70" rx="10" transform="rotate(-0.6 560 75)" fill="#FFFFFF"/>
+          <rect x="700" y="40" width="160" height="70" rx="10" transform="rotate(0.8 780 75)" fill="#FBF0F5"/>
+          <rect x="200" y="160" width="220" height="70" rx="10" transform="rotate(-0.6 310 195)" fill="#FFFFFF"/>
+          <rect x="450" y="160" width="220" height="70" rx="10" stroke-dasharray="8 6" transform="rotate(0.6 560 195)" fill="#FF9900"/>
+          <rect x="700" y="160" width="160" height="70" rx="10" transform="rotate(-0.8 780 195)" fill="#FBF0F5"/>
+          <path d="M164 122 L196 82" marker-end="url(#s4dAr)"/>
+          <path d="M164 162 L196 192" marker-end="url(#s4dAr)"/>
+          <path d="M424 75 L446 75" marker-end="url(#s4dAr)"/>
+          <path d="M674 75 L696 75" marker-end="url(#s4dAr)"/>
+          <path d="M424 195 L446 195" marker-end="url(#s4dAr)"/>
+          <path d="M674 195 L696 195" marker-end="url(#s4dAr)"/>
+        </g>
+
+        <text class="s4dH" x="34" y="130">unload role</text>
+        <text class="s4dS" x="34" y="147">warehouse</text>
+        <text class="s4dS" x="34" y="163">111122223333</text>
+
+        <text class="s4dH" x="214" y="62">1 · caller gate</text>
+        <text class="s4dS" x="214" y="79">UnloadToLakeBucket</text>
+        <text class="s4dB" x="214" y="96">open</text>
+        <text class="s4dH" x="464" y="62">1 · owner gate</text>
+        <text class="s4dS" x="464" y="79">AllowWarehouseUnload</text>
+        <text class="s4dB" x="464" y="96">open</text>
+        <text class="s4dH" x="714" y="68">lake bucket</text>
+        <text class="s4dS" x="714" y="85">s3:PutObject</text>
+
+        <text class="s4dH" x="214" y="182">2 · caller gate</text>
+        <text class="s4dS" x="214" y="199">UseLakeKeyForUnload</text>
+        <text class="s4dB" x="214" y="216">open</text>
+        <text class="s4dH" x="464" y="182">2 · owner gate</text>
+        <text class="s4dL" x="464" y="199">blank: you write it</text>
+        <text class="s4dL" x="464" y="216">AllowWarehouseUnloadKeyUse</text>
+        <text class="s4dH" x="714" y="188">lake key</text>
+        <text class="s4dS" x="714" y="205">kms:GenerateDataKey</text>
+
+        <text class="s4dN" x="20" y="256">Both hops need both gates. Hop 1 is already open on both sides; hop 2 waits for one owner-side statement.</text>
+        <text class="s4dS" x="20" y="276">Statement names are the Constructed Ironbark Freight example, as the widget prints them.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - three gates already open; the fourth is the one statement you write</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Read the starting key policy.</strong> The text box in the widget holds the lake key policy's statements as a JSON array. There are two: <code>EnableIAMUserPermissions</code>, naming the lake account's own root, and <code>AllowLakeGlueDecrypt</code>, naming the lake's Glue reader role. Before you look at the result, say which account each principal belongs to. Neither is 111122223333.</p>
+      </div>
+      <div class="step">
+        <p><strong>Run it and read the verdict.</strong> The widget evaluates the UNLOAD as soon as it loads. Read the headline and both lines of the path. Hop 1 is fine; hop 2 is not, and the widget tells you which side refused.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · what the widget prints with the starting policy</span>The UNLOAD stops at kms:GenerateDataKey, on the owner side
+s3:PutObject         Allowed. Both sides said yes: UnloadToLakeBucket in 111122223333,
+                     AllowWarehouseUnload in 444455556666.
+kms:GenerateDataKey  Blocked. Caller side said yes (UseLakeKeyForUnload), owner side did not:
+                     no key policy statement in 444455556666 names this caller.</div>
+      </div>
+    </div>
+
+    <div class="xas-bench" data-mode="keypol"></div>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Add the missing statement.</strong> In the text box, put your cursor after the closing brace of the <code>AllowLakeGlueDecrypt</code> statement, type a comma, and paste the statement below before the final square bracket. Watch the headline change as the JSON becomes valid.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · the statement to add to the lake key policy (constructed)</span>{
+  "Sid": "AllowWarehouseUnloadKeyUse",
+  "Effect": "Allow",
+  "Principal": { "AWS": "arn:aws:iam::111122223333:role/ironbark-redshift-unload" },
+  "Action": "kms:GenerateDataKey",
+  "Resource": "*"
+}</div>
+        <p>The widget now prints "The UNLOAD lands: both hops allowed on both sides", and the GenerateDataKey line names <code>UseLakeKeyForUnload</code> and <code>AllowWarehouseUnloadKeyUse</code>.</p>
+      </div>
+      <div class="step">
+        <p><strong>Try the shortcut that cannot work.</strong> Press "Encrypt with the AWS managed key aws/s3 instead". The UNLOAD is blocked again on the owner side at kms:GenerateDataKey, even with your statement still in the box. The widget explains why: objects encrypted with an AWS managed key can't be shared cross-account, so no key policy you write can open that gate.</p>
+      </div>
+      <div class="step">
+        <p><strong>Reset.</strong> Press "Reset to the broken policy" to go back to the two starting statements. Add your statement once more from memory, without copying, and check it lands.</p>
+      </div>
+      <div class="step">
+        <p><strong>Write down what a read needs.</strong> The lake's Glue job reads the same files the next morning. In your notes, answer three questions: which KMS action, which account the caller is in, and which statement already allows it.</p>
+        <div class="prompt-box good"><span class="label">★ Step 6 · the read, in three lines</span>Action     kms:Decrypt (reading an SSE-KMS object needs Decrypt, not GenerateDataKey)
+Caller     role/ironbark-glue-raw-reader in 444455556666, the key's own account
+Allowed by AllowLakeGlueDecrypt, already in the key policy: no cross-account step at all</div>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>Read the side, not just the verdict.</strong> "Blocked" alone sends people to edit the role they own. "Blocked on the owner side, at the key" tells you the fix is a statement in somebody else's account, and which team has to write it. On the session 6 bench this statement and the bucket policy statement together are rung 4, the step that moves planned arrivals from 2 of 4 to 3 of 4.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 5</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find one bucket another account writes into.</strong> Ask whoever owns it which Object Ownership setting it has, and whether that was set on purpose or inherited.</li>
+      <li><strong>Read one key policy.</strong> For a customer managed key you use, list its statements and write which account each principal belongs to. Does any statement name another account?</li>
+      <li><strong>Read one UNLOAD.</strong> Take a real or sample UNLOAD statement and mark the role, the destination and the encryption clause. If there is no <code>ENCRYPTED</code>, write down which key actually encrypts the files.</li>
+      <li><strong>Pick a side on share or copy.</strong> For one data flow you know, write two sentences for a copy and two for a share. Bring the one you would defend to session 5, where we ask what record each leaves behind.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and session 4 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · The warehouse UNLOADs Parquet files into the lake's bucket. Why does the bucket's Object Ownership setting matter?</p>
+      <button class="qopt" type="button">A · It decides which KMS key encrypts the files</button>
+      <button class="qopt" type="button">B · It decides whether the lake owns the files or the warehouse does, and so whether the lake's policies govern them</button>
+      <button class="qopt" type="button">C · It decides whether the UNLOAD needs a REGION clause</button>
+      <button class="qopt" type="button">D · It only matters for files written by the bucket's own account</button>
+      <p class="qwhy">Under Bucket owner enforced the bucket owner owns every object, whoever wrote it, and access is policy-only. Under Object writer the uploader owns the file and the lake needs an object ACL grant first.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · For the warehouse role to use the lake's customer managed key, what has to allow it?</p>
+      <button class="qopt" type="button">A · Only the warehouse role's IAM policy</button>
+      <button class="qopt" type="button">B · Only the lake key policy</button>
+      <button class="qopt" type="button">C · The lake bucket policy, which covers the key too</button>
+      <button class="qopt" type="button">D · Both the lake key policy and an IAM policy in the warehouse account</button>
+      <p class="qwhy">Cross-account access requires permission in the key policy and in an IAM policy in the external account. The key policy decides who can; the IAM policy decides who does. Neither alone is sufficient.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · Someone suggests encrypting the UNLOAD with the lake's AWS managed key aws/s3 to save writing a key policy. Why does that fail?</p>
+      <button class="qopt" type="button">A · Objects encrypted with an AWS managed key can't be shared cross-account; only a customer managed key can name another account</button>
+      <button class="qopt" type="button">B · aws/s3 only works with SSE-S3</button>
+      <button class="qopt" type="button">C · UNLOAD cannot encrypt Parquet files</button>
+      <button class="qopt" type="button">D · It works; aws/s3 trusts every account in the organization</button>
+      <p class="qwhy">The S3 guide says SSE-KMS objects under AWS managed keys can't be shared cross-account and tells you to use a customer managed key. The widget blocks it on the owner side whatever statements you write.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon Redshift Database Developer Guide, UNLOAD</span><span class="note">SSE-S3 default; ENCRYPTED, ENCRYPTED AUTO and KMS_KEY_ID; REGION; required privileges; no access point aliases; client-side encryption end date; outer LIMIT fails; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon Redshift Management Guide, chaining IAM roles</span><span class="note">Each role assumes the next; first role attached to the cluster; no spaces; the outer LIMIT example taught as an inconsistency; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon S3 User Guide, controlling ownership of objects</span><span class="note">Bucket owner enforced, Bucket owner preferred, Object writer; 400 AccessControlListNotSupported; re-enabling ACLs; the CLI default disagreement; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon S3 User Guide, Example 3 and ACL overview</span><span class="note">Writer owns the object by default with ACLs on; object ACL grant needed first; bucket-owner-full-control; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AWS KMS Developer Guide, keys in other accounts, key policies, default key policy</span><span class="note">Key policy and IAM policy both required; who can and who does; Enable IAM User Permissions; operations effective cross-account; key ID and alias resolve locally; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AWS KMS Developer Guide, grants</span><span class="note">Grants allow, never deny; can be cross-account; grant tokens; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon S3 User Guide, using SSE-KMS</span><span class="note">GenerateDataKey to write, Decrypt to read; same Region; aws/s3 cannot be shared cross-account; use the key ARN; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Share or copy</span><span class="note">Taught as an open question, both sides stated; no AWS page ranks them</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Ironbark Freight</span><span class="note">Constructed example; its accounts, roles, UNLOAD statement and key policy statements are invented for teaching</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Session 4 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>One UNLOAD, two hops</b><span>s3:PutObject on the bucket and kms:GenerateDataKey on the key. Each needs both sides.</span></div>
+      <div class="cheat-item"><b>Name the key</b><span>UNLOAD defaults to SSE-S3. Add ENCRYPTED and KMS_KEY_ID with the full key ARN to use the lake's key.</span></div>
+      <div class="cheat-item"><b>Set Object Ownership</b><span>Bucket owner enforced: the bucket owner owns every object and access is policy-only. Set it explicitly.</span></div>
+      <div class="cheat-item"><b>Key policy plus IAM policy</b><span>The key policy decides who can, the caller's IAM policy who does. Neither alone is enough.</span></div>
+      <div class="cheat-item"><b>The default statement stays home</b><span>Enable IAM User Permissions delegates to the key's own account. It admits no other account.</span></div>
+      <div class="cheat-item"><b>No aws/s3 across accounts</b><span>Objects under the AWS managed key can't be shared cross-account. Use a customer managed key.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The audit trail that proves it. The UNLOAD landed; now prove it. Session 5 follows tonight's two hops into CloudTrail: which account records the KMS call, why S3 writes are data events that are off by default, and how an organization trail puts the evidence in an account neither team can edit.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Session 4 of 6 · learn-cross-account-data-sharing-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="03-redshift-data-shares.html">← Prev: Redshift data shares</a> &nbsp;·&nbsp; <a href="05-the-audit-trail-that-proves-it.html">Next: The audit trail that proves it →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/xas-sample.js?v=2"></script>
+<script src="../assets/xas-live.js?v=3"></script>
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

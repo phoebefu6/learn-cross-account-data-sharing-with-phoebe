@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Six sessions on moving and sharing data between AWS accounts without leaving your own estate: both-sides policy evaluation, Redshift data shares, UNLOAD with S3 and KMS across accounts, CloudTrail evidence, and a cross-account path bench in your browser. Free, by Phoebe Fu.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Learn Cross-Account Data Sharing with Phoebe">
+<meta property="og:description" content="For any request crossing an account line: did both sides say yes, which side decided, and where is the evidence?">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Learn Cross-Account Data Sharing with Phoebe">
+<meta name="twitter:description" content="A cross-account path bench in your browser: seven requests, six set-ups, one shortcut that widens the door and one wrong account id.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Learn Cross-Account Data Sharing with Phoebe</title>
+<link rel="stylesheet" href="assets/style.css?v=2">
+<style>
+
+  .stats-row { display: flex; gap: 2.4rem; margin-top: 1.5rem; flex-wrap: wrap; }
+  .stat b { display: block; font-size: 2.1rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: .72rem; opacity: 1; text-transform: uppercase; letter-spacing: .09em; font-weight: 600; }
+
+  .course-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+  .course-card {
+    border: 1px solid var(--hairline);
+    border-top: 4px solid var(--diff, var(--indigo));
+    border-radius: var(--radius);
+    padding: 1.2rem 1.3rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    text-decoration: none;
+    color: var(--ink);
+    background: #fff;
+    transition: box-shadow .15s ease, border-color .15s ease, transform .15s ease;
+    position: relative;
+  }
+  .course-card:hover { border-color: var(--indigo-soft); border-top-color: var(--diff, var(--indigo)); box-shadow: 0 8px 28px rgba(var(--shadow-rgb),.16); transform: translateY(-3px); }
+  .course-card .cicon { font-size: 1.7rem; line-height: 1; }
+  .course-card .cnum { font-size: .72rem; font-weight: 700; color: var(--indigo); text-transform: uppercase; letter-spacing: .1em; }
+  .course-card h3 { font-size: 1.05rem; font-weight: 800; line-height: 1.3; }
+  .course-card p { font-size: .85rem; color: var(--muted); flex: 1; }
+  .course-card .meta { display: flex; gap: .4rem; flex-wrap: wrap; }
+
+  .diff-legend { display: flex; gap: 1rem; margin-top: 1.6rem; font-size: .74rem; color: var(--muted); font-weight: 600; flex-wrap: wrap; }
+  .diff-legend i { display: inline-block; width: .85rem; height: .35rem; border-radius: 999px; margin-right: .35rem; vertical-align: middle; }
+
+  .paths { margin-top: 2.6rem; }
+  .paths h2 { font-size: 1.3rem; font-weight: 800; margin-bottom: .3rem; }
+  .paths .plede { color: var(--muted); font-size: .92rem; margin-bottom: .8rem; }
+  .path { display: flex; gap: .55rem; align-items: center; padding: .75rem 0; border-bottom: .5px solid var(--hairline); flex-wrap: wrap; }
+  .path:last-child { border-bottom: none; }
+  .path b { min-width: 15.5rem; font-size: .9rem; }
+  .path .pstep { background: var(--indigo-50); color: var(--indigo-deep); border-radius: 999px; padding: .16rem .68rem; font-weight: 700; font-size: .8rem; text-decoration: none; transition: all .12s ease; }
+  .path .pstep:hover { background: var(--indigo); color: #fff; }
+  .path .parr { color: var(--muted); font-weight: 700; }
+
+  .mm-section { margin-top: 1.6rem; }
+  .mm-section h2 { font-size: 1.3rem; font-weight: 800; margin-bottom: .2rem; }
+  .mm-section .mm-lede { color: var(--muted); font-size: .92rem; margin-bottom: .4rem; }
+  .mm-wrap { border: 1px solid var(--hairline); border-radius: var(--radius); background: linear-gradient(180deg,#fff,var(--indigo-50)); padding: .6rem; overflow-x: auto; }
+  .mm-svg { width: 100%; height: auto; display: block; max-width: 60rem; margin: 0 auto; min-width: 34rem; }
+  .mm-link { cursor: pointer; text-decoration: none; }
+  .mm-node rect { transition: opacity .15s ease, filter .15s ease; }
+  .mm-node text { pointer-events: none; }
+  .mm-link:hover .mm-node rect { filter: brightness(1.06); }
+  .mm-edge { transition: opacity .15s ease; }
+
+  .not-this { border: 1px solid var(--hairline); border-left: 4px solid var(--amber); border-radius: var(--radius); background: #fff; padding: 1.1rem 1.3rem; margin-top: 1.2rem; }
+  .not-this h3 { font-size: .95rem; font-weight: 800; margin-bottom: .5rem; }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn with Phoebe · Data engineering</div>
+    <h1>Learn <span class="accent">Cross-Account Data Sharing</span> with Phoebe</h1>
+    <p class="sub">A warehouse in one AWS account, a lake in another, an auditor in a third. Data has to move or be shared between them without ever leaving the company's own AWS estate, and someone has to be able to prove it. Six sessions around one question: for any request crossing an account line, did both sides say yes, which side decided, and where is the evidence? Everything runs in the page; no AWS account is needed.</p>
+    <div class="stats-row">
+      <div class="stat"><b data-count="6">6</b><span>sessions</span></div>
+      <div class="stat"><b data-count="3">3</b><span>accounts, one estate</span></div>
+      <div class="stat"><b data-count="7">7</b><span>requests walked across the line</span></div>
+      <div class="stat"><b data-count="6">6</b><span>set-ups on the ladder</span></div>
+      <div class="stat"><b data-count="45">45</b><span>min per session</span></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section">
+    <div class="paths" style="margin-top:0">
+      <h2>The six sessions 🎯 <span style="font-size:.85rem;font-weight:600;color:var(--muted)">&middot; from "it works in one account" to evidence for every request</span></h2>
+      <p class="plede">The running case is <strong>Ironbark Freight</strong> (constructed), the parcel carrier from the series. Its Redshift warehouse lives in a source account, its medallion lake in a separate lake account, and its audit work in a third. The company, its accounts and its policies are invented; the account ids are AWS documentation ids. The AWS rules are read from the AWS documentation on 2026-11-30, and the last session walks seven requests across the account lines and prints which side decided each one.</p>
+    </div>
+
+    <div class="course-grid">
+      <a class="course-card" href="courses/01-two-accounts-one-estate.html" style="--diff:#34D399">
+        <span class="cicon">🏘️</span>
+        <span class="cnum">Session 1 &middot; foundations</span>
+        <h3>Two accounts, one estate</h3>
+        <p>Why the warehouse and the lake live in separate accounts, what "never leaves the estate" means and does not mean, and the rule that both sides must say yes. Build-along: classify eight proposed data flows.</p>
+        <span class="meta"><span class="pill amber">▶ Start here</span></span>
+      </a>
+      <a class="course-card" href="courses/02-both-sides-must-say-yes.html" style="--diff:#FBBF24">
+        <span class="cicon">🤝</span>
+        <span class="cnum">Session 2 &middot; core</span>
+        <h3>Both sides must say yes</h3>
+        <p>Identity policy in the caller's account, resource policy in the owner's, role assumption against a direct grant, the confused deputy and the external ID, organization conditions. Build-along: read two policies and predict the verdict.</p>
+        <span class="meta"><span class="pill">policies</span></span>
+      </a>
+      <a class="course-card" href="courses/03-redshift-data-shares.html" style="--diff:#FB923C">
+        <span class="cicon">🔗</span>
+        <span class="cnum">Session 3 &middot; stretch</span>
+        <h3>Redshift data shares</h3>
+        <p>Producer and consumer, the two-way handshake across accounts, live data with no copy, what a consumer can and cannot do, and the encryption and node-type rules. Build-along: run Ironbark's handshake, in any order.</p>
+        <span class="meta"><span class="pill">share</span></span>
+      </a>
+      <a class="course-card" href="courses/04-unload-to-the-lake.html" style="--diff:#FB923C">
+        <span class="cicon">📤</span>
+        <span class="cnum">Session 4 &middot; stretch</span>
+        <h3>Unload to the lake: S3 and KMS across accounts</h3>
+        <p>UNLOAD into another account's bucket, the bucket policy, Object Ownership, a KMS key policy that names the other account, and when a copy beats a share. Build-along: find the missing key-policy statement.</p>
+        <span class="meta"><span class="pill">copy</span></span>
+      </a>
+      <a class="course-card" href="courses/05-the-audit-trail-that-proves-it.html" style="--diff:#FB923C">
+        <span class="cicon">🧾</span>
+        <span class="cnum">Session 5 &middot; stretch</span>
+        <h3>The audit trail that proves it</h3>
+        <p>CloudTrail in each account against one organization trail, which account records an assume-role, a key use and an S3 read, Redshift audit logs, and an evidence pack. Build-along: match six events to the account that keeps them.</p>
+        <span class="meta"><span class="pill">evidence</span></span>
+      </a>
+      <a class="course-card" href="courses/06-the-cross-account-path-bench.html" style="--diff:#F87171">
+        <span class="cicon">🧭</span>
+        <span class="cnum">Session 6 &middot; capstone</span>
+        <h3>The cross-account path bench</h3>
+        <p>Seven requests walked across the account lines through six set-ups, from one account to an organization guard and trail. Then a shortcut that opens the door to the whole organization, and one wrong account id.</p>
+        <span class="meta"><span class="pill amber">★ the bench</span></span>
+      </a>
+    </div>
+
+    <div class="diff-legend">
+      <span><i style="background:#34D399"></i>foundations</span>
+      <span><i style="background:#FBBF24"></i>core</span>
+      <span><i style="background:#FB923C"></i>stretch</span>
+      <span><i style="background:#F87171"></i>capstone and bench</span>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="paths" style="margin-top:0">
+      <h2>Your passport 🎫</h2>
+      <p class="plede">Clear all three quiz questions in a session and it gets stamped. Six stamps means you can say whether a data flow leaves the estate, read a bucket policy and a role policy and say which side refuses, set up a datashare across accounts, write the key-policy statement an UNLOAD needs, name the account that records each event, and score a whole set-up. Stamps live in this browser only.</p>
+    </div>
+    <div class="pp-strip"></div>
+  </section>
+
+  <section class="section">
+    <div class="not-this">
+      <h3>What this is not, so you land in the right place 🧭</h3>
+      <table class="clean">
+        <tr><th>If your question is</th><th>Go here instead</th></tr>
+        <tr><td>How do IAM policies work inside one account?</td><td><a href="https://phoebefu6.github.io/learn-aws-with-phoebe/courses/a3-who-can-touch-what.html">Learn AWS, who can touch what ↗</a></td></tr>
+        <tr><td>How do I write the statements inside a policy?</td><td><a href="https://phoebefu6.github.io/learn-aws-with-phoebe/courses/b2-iam-policies-as-code.html">Learn AWS, IAM policies as code ↗</a></td></tr>
+        <tr><td>What is a role, a trust policy, a VPC endpoint?</td><td><a href="https://phoebefu6.github.io/learn-aws-foundation-with-phoebe/">AWS Foundation for Data Platforms ↗</a></td></tr>
+        <tr><td>What are the lake's layers and how do the Glue jobs work?</td><td><a href="https://phoebefu6.github.io/learn-medallion-lake-aws-with-phoebe/">Medallion Lake on AWS ↗</a></td></tr>
+        <tr><td>Who should see which rows and columns?</td><td><a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">Data Access Control ↗</a></td></tr>
+        <tr><td><strong>Our data has to cross from one AWS account to another, and I cannot say who allowed it or where the proof is.</strong></td><td><strong>you are in the right place</strong></td></tr>
+      </table>
+      <p style="margin-top:.7rem;font-size:.86rem;color:var(--muted)"><strong>The account line only.</strong> Fine-grained table permissions, the deploy path and the data app are taught elsewhere in the series. Policy syntax inside one account, roles and endpoints are taught once, in the courses above, and linked rather than repeated.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="paths">
+      <h2>Choose your path 🗺️</h2>
+      <p class="plede">Three doors into the same habit: when data crosses an account line, ask which side said yes and where it is written down.</p>
+      <div class="path"><b>🧭 I lead a data team</b>
+        <a class="pstep" href="courses/01-two-accounts-one-estate.html">1</a><span class="parr">→</span>
+        <a class="pstep" href="courses/05-the-audit-trail-that-proves-it.html">5</a><span class="parr">→</span>
+        <a class="pstep" href="courses/06-the-cross-account-path-bench.html">6</a>
+        <span style="font-size:.82rem;color:var(--muted)">the estate, the evidence, the scorecard</span>
+      </div>
+      <div class="path"><b>🔒 I got AccessDenied across accounts</b>
+        <a class="pstep" href="courses/02-both-sides-must-say-yes.html">2</a><span class="parr">→</span>
+        <a class="pstep" href="courses/04-unload-to-the-lake.html">4</a><span class="parr">→</span>
+        <a class="pstep" href="courses/06-the-cross-account-path-bench.html">6</a>
+        <span style="font-size:.82rem;color:var(--muted)">both sides, the key policy, then find the deciding side</span>
+      </div>
+      <div class="path"><b>📊 Share or copy?</b>
+        <a class="pstep" href="courses/03-redshift-data-shares.html">3</a><span class="parr">→</span>
+        <a class="pstep" href="courses/04-unload-to-the-lake.html">4</a><span class="parr">→</span>
+        <a class="pstep" href="courses/06-the-cross-account-path-bench.html">6</a>
+        <span style="font-size:.82rem;color:var(--muted)">live data with no copy, files in the lake, and what each one costs</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="paths" style="margin-top:0">
+      <h2>What is honest here 🧾</h2>
+      <p class="plede">The bench computes for real; the company is constructed; the evidence column is modelled from documented rules; the docs are read at their source.</p>
+    </div>
+    <table class="clean">
+      <tr><th>Claim</th><th>Status</th></tr>
+      <tr><td>Every verdict, deciding side and deciding statement on the bench</td><td><strong>Really computed</strong> in your browser from the policies: explicit deny first, both sides required across accounts, one allow enough inside one account except for trust and key policies. A Python twin produces the same verdicts</td></tr>
+      <tr><td>Ironbark Freight, its accounts, roles, policies and requests</td><td><strong>Constructed</strong> for teaching and labelled on every page; no real company, account or person. Account ids are AWS documentation ids</td></tr>
+      <tr><td>Which account keeps a CloudTrail record of each hop</td><td><strong>Modelled</strong> from the documented rules for assume-role, KMS and S3 data events; real trails depend on your event selectors</td></tr>
+      <tr><td>IAM, S3, KMS, Redshift and CloudTrail behaviour</td><td><strong>Read at source:</strong> the AWS user guides, developer guides and CLI reference on 2026-11-30. These pages change; re-check before you rely on one</td></tr>
+      <tr><td>Share or copy; organization-wide grants or named accounts</td><td><strong>Unsettled:</strong> both have a real case and AWS ranks neither; both sides are shown with what the bench measures</td></tr>
+    </table>
+  </section>
+
+  <section class="section mm-section">
+    <h2>The knowledge map 🧠</h2>
+    <p class="mm-lede">Every session at a glance - hover a session to spotlight its concepts, click any node to jump in.</p>
+    <div class="mm-wrap"><div id="mindmap"></div></div>
+  </section>
+
+  <footer class="pagefoot">
+    <span>learn-cross-account-data-sharing-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span>Neighbours on the shelf: <a href="https://phoebefu6.github.io/learn-aws-foundation-with-phoebe/">AWS Foundation ↗</a> &nbsp;·&nbsp; <a href="https://phoebefu6.github.io/learn-medallion-lake-aws-with-phoebe/">Medallion Lake on AWS ↗</a> &nbsp;·&nbsp; <a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">Data Access Control ↗</a></span>
+  </footer>
+
+</main>
+
+<script>
+window.MINDMAP_DATA = {
+ "title": "Cross-Account\nData Sharing",
+ "centerColor": "#6B2847",
+ "sessions": [
+  {
+   "label": "Two accounts,\none estate",
+   "href": "courses/01-two-accounts-one-estate.html",
+   "color": "#34D399",
+   "concepts": [
+    {
+     "label": "Why separate accounts",
+     "href": "courses/01-two-accounts-one-estate.html"
+    },
+    {
+     "label": "Inside the estate",
+     "href": "courses/01-two-accounts-one-estate.html"
+    },
+    {
+     "label": "Three-account map",
+     "href": "courses/01-two-accounts-one-estate.html"
+    }
+   ]
+  },
+  {
+   "label": "Both sides\nmust say yes",
+   "href": "courses/02-both-sides-must-say-yes.html",
+   "color": "#FBBF24",
+   "concepts": [
+    {
+     "label": "Identity + resource policy",
+     "href": "courses/02-both-sides-must-say-yes.html"
+    },
+    {
+     "label": "Confused deputy, ExternalId",
+     "href": "courses/02-both-sides-must-say-yes.html"
+    },
+    {
+     "label": "PrincipalOrgID",
+     "href": "courses/02-both-sides-must-say-yes.html"
+    }
+   ]
+  },
+  {
+   "label": "Redshift\ndata shares",
+   "href": "courses/03-redshift-data-shares.html",
+   "color": "#FB923C",
+   "concepts": [
+    {
+     "label": "Producer and consumer",
+     "href": "courses/03-redshift-data-shares.html"
+    },
+    {
+     "label": "Two-way handshake",
+     "href": "courses/03-redshift-data-shares.html"
+    },
+    {
+     "label": "Live, no copy",
+     "href": "courses/03-redshift-data-shares.html"
+    }
+   ]
+  },
+  {
+   "label": "Unload to\nthe lake",
+   "href": "courses/04-unload-to-the-lake.html",
+   "color": "#FB923C",
+   "concepts": [
+    {
+     "label": "UNLOAD across accounts",
+     "href": "courses/04-unload-to-the-lake.html"
+    },
+    {
+     "label": "Object Ownership",
+     "href": "courses/04-unload-to-the-lake.html"
+    },
+    {
+     "label": "KMS key policy",
+     "href": "courses/04-unload-to-the-lake.html"
+    }
+   ]
+  },
+  {
+   "label": "The audit trail\nthat proves it",
+   "href": "courses/05-the-audit-trail-that-proves-it.html",
+   "color": "#FB923C",
+   "concepts": [
+    {
+     "label": "Organization trail",
+     "href": "courses/05-the-audit-trail-that-proves-it.html"
+    },
+    {
+     "label": "Who logs which event",
+     "href": "courses/05-the-audit-trail-that-proves-it.html"
+    },
+    {
+     "label": "Evidence pack",
+     "href": "courses/05-the-audit-trail-that-proves-it.html"
+    }
+   ]
+  },
+  {
+   "label": "The cross-account\npath bench",
+   "href": "courses/06-the-cross-account-path-bench.html",
+   "color": "#F87171",
+   "concepts": [
+    {
+     "label": "Both sides, deny first",
+     "href": "courses/06-the-cross-account-path-bench.html"
+    },
+    {
+     "label": "Org-wide vs named",
+     "href": "courses/06-the-cross-account-path-bench.html"
+    },
+    {
+     "label": "The scorecard",
+     "href": "courses/06-the-cross-account-path-bench.html"
+    }
+   ]
+  }
+ ]
+};
+</script>
+<script src="assets/mindmap.js?v=1"></script>
+<script src="assets/app.js?v=1"></script>
+</body>
+</html>

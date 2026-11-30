@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Session 2 of 6. An identity policy and a resource policy read side by side, assuming a role versus a direct grant, the confused deputy and the external ID, and the organization condition keys that guard the owner side.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Both sides must say yes - learn cross-account data sharing with phoebe">
+<meta property="og:description" content="Session 2 of 6. Two policies in two accounts, a role or a grant, and why a vendor needs your external ID.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/courses/02-both-sides-must-say-yes.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Both sides must say yes - learn cross-account data sharing with phoebe">
+<meta name="twitter:description" content="Session 2 of 6. Read two policies, predict the verdict, find the side that decided.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Session 2 · Both sides must say yes - learn cross-account data sharing with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=2">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-cross-account-data-sharing-with-phoebe</a> / Session 2 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Cross-Account Data Sharing with Phoebe · Session 2 of 6</div>
+    <h1>Both sides must <span class="accent">say yes</span></h1>
+    <p class="sub">Session 1 gave us the rule: across an account line, both sides must agree. Tonight we read what "agree" looks like on paper. Two policy documents, written by two teams in two accounts, have to line up for one request to pass. We compare assuming a role with being granted directly, meet the attack that the external ID exists to stop, and put an organization guard on the owner side that no caller can talk its way past.</p>
+    <div class="chip-row">
+      <span class="chip level">🟡 Core</span>
+      <span class="chip audience">Data leaders and analysts who know the lake layers and have met IAM roles</span>
+      <span class="chip audience">Browser only, no AWS account needed</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Two policies, role or grant, the confused deputy</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: five policy pairs</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Same question as every session: for this request crossing an account line, did both sides say yes, which side decided, and where is the evidence? Tonight is about the first two parts. We stay with the Constructed Ironbark Freight example: the warehouse account (111122223333) runs Redshift and an unload role, the lake account (444455556666) owns the raw bucket, and the audit account (777788889999) collects evidence. The policies you will read are invented for teaching; the rules that judge them are AWS's, read from the AWS documentation on 2026-11-30. Everything runs in the page.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = do it yourself, in the page</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> The habit of reading two policies side by side and naming the side that decided, five predicted verdicts checked against the same engine as the session 6 bench, one bucket policy statement you wrote yourself that turns a blocked write into an allowed one, and a sentence you can say to any vendor who asks for a role in your account.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers identity-based and resource-based policies across accounts</span>
+      <h2>Two policies, two accounts</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">An <strong>identity-based policy</strong> is attached to the caller: a role, a user, a group. It says what that caller may do. A <strong>resource-based policy</strong> is attached to the thing being called: a bucket policy, a KMS key policy, a role's trust policy. It says who may call it. Inside one account either one can carry the yes. Across accounts, the identity policy lives in the caller's account, the resource policy lives in the owner's account, and AWS reads both.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 404" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left panel, the warehouse account 111122223333, holds the identity policy on role ironbark-redshift-unload: Sid UnloadToLakeBucket, Effect Allow, Action s3:PutObject, Resource the lake bucket's warehouse shipments prefix, and no Principal. Right panel, the lake account 444455556666, holds the bucket policy on ironbark-raw-apsoutheast: Sid AllowWarehouseUnload, Effect Allow, Principal the warehouse unload role, highlighted orange, Action s3:PutObject, Resource the same prefix. Below, the request from the unload role passes gate 1 under the identity policy, crosses the account line, passes gate 2 under the bucket policy and reaches the lake bucket.">
+        <defs>
+          <filter id="s2aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="52" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s2aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s2aH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s2aL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s2aS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s2aA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s2aB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s2aN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s2aA" x="30" y="28">CALLER SIDE · WAREHOUSE 111122223333</text>
+        <text class="s2aA" x="466" y="28">OWNER SIDE · LAKE 444455556666</text>
+
+        <g filter="url(#s2aSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="40" width="420" height="300" rx="14" transform="rotate(-0.2 230 190)" fill="#FFFFFF"/>
+          <rect x="456" y="40" width="404" height="300" rx="14" transform="rotate(0.2 658 190)" fill="#FFFFFF"/>
+          <rect x="40" y="60" width="380" height="196" rx="10" transform="rotate(-0.4 230 158)" fill="#FBF0F5"/>
+          <rect x="472" y="60" width="372" height="196" rx="10" transform="rotate(0.4 658 158)" fill="#FBF0F5"/>
+          <rect x="478" y="136" width="360" height="42" rx="8" transform="rotate(-0.5 658 157)" fill="#FF9900"/>
+          <rect x="40" y="272" width="114" height="40" rx="10" transform="rotate(-1 97 292)" fill="#FBF0F5"/>
+          <rect x="290" y="276" width="20" height="32" rx="4" transform="rotate(1 300 292)" fill="#FFFFFF"/>
+          <rect x="610" y="276" width="20" height="32" rx="4" transform="rotate(-1 620 292)" fill="#FFFFFF"/>
+          <rect x="730" y="272" width="110" height="40" rx="10" transform="rotate(1 785 292)" fill="#FFFFFF"/>
+          <path d="M300 258 L300 272" stroke-dasharray="4 4"/>
+          <path d="M620 258 L620 272" stroke-dasharray="4 4"/>
+          <path d="M158 292 L284 292" marker-end="url(#s2aAr)"/>
+          <path d="M314 292 L604 292" marker-end="url(#s2aAr)"/>
+          <path d="M634 292 L724 292" marker-end="url(#s2aAr)"/>
+        </g>
+
+        <text class="s2aH" x="56" y="82">identity policy · ironbark-redshift-unload</text>
+        <text class="s2aS" x="56" y="110">Sid</text>
+        <text class="s2aL" x="136" y="110">UnloadToLakeBucket</text>
+        <text class="s2aS" x="56" y="134">Effect</text>
+        <text class="s2aL" x="136" y="134">Allow</text>
+        <text class="s2aS" x="56" y="158">Action</text>
+        <text class="s2aL" x="136" y="158">s3:PutObject</text>
+        <text class="s2aS" x="56" y="182">Resource</text>
+        <text class="s2aL" x="136" y="182">arn:aws:s3:::ironbark-raw-apsoutheast</text>
+        <text class="s2aL" x="136" y="200">/warehouse/shipments/*</text>
+        <text class="s2aB" x="56" y="234">no Principal: it is attached to the caller</text>
+
+        <text class="s2aH" x="488" y="82">bucket policy · ironbark-raw-apsoutheast</text>
+        <text class="s2aS" x="488" y="106">Sid</text>
+        <text class="s2aL" x="566" y="106">AllowWarehouseUnload</text>
+        <text class="s2aS" x="488" y="126">Effect</text>
+        <text class="s2aL" x="566" y="126">Allow</text>
+        <text class="s2aH" x="488" y="153">Principal</text>
+        <text class="s2aH" x="566" y="153">arn:aws:iam::111122223333:role/</text>
+        <text class="s2aH" x="566" y="170">ironbark-redshift-unload</text>
+        <text class="s2aS" x="488" y="198">Action</text>
+        <text class="s2aL" x="566" y="198">s3:PutObject</text>
+        <text class="s2aS" x="488" y="220">Resource</text>
+        <text class="s2aL" x="566" y="220">arn:aws:s3:::ironbark-raw-apsoutheast</text>
+        <text class="s2aL" x="566" y="238">/warehouse/shipments/*</text>
+
+        <text class="s2aH" x="52" y="288">unload role</text>
+        <text class="s2aS" x="52" y="304">s3:PutObject</text>
+        <text class="s2aH" x="744" y="297">lake bucket</text>
+        <text class="s2aB" x="262" y="330">gate 1 · Allow</text>
+        <text class="s2aB" x="582" y="330">gate 2 · Allow</text>
+
+        <text class="s2aN" x="20" y="372">Two documents in two accounts. Only the bucket policy has a Principal: that is where the owner names the caller.</text>
+        <text class="s2aS" x="20" y="392">Constructed Ironbark Freight example; the two-evaluation rule is AWS's.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the caller's document says what it may do; the owner's document says who may do it, and both have to match the same request</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Both evaluations must return Allow<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>When the warehouse's unload role writes to the lake bucket, AWS runs the request through two evaluations, one per account: "AWS evaluates the request in the trusting account and the trusted account." The <strong>trusted</strong> account is the caller's (warehouse); the <strong>trusting</strong> account owns the resource (lake). The request "is allowed only if both evaluations return a decision of <code>Allow</code>."</p>
+        <p>In the trusted account, AWS reads the identity policy and anything that can limit it. In the trusting account, it reads the resource policy. If the role's policy allows <code>s3:PutObject</code> on the lake prefix but the bucket policy never mentions the warehouse, the request is blocked on the owner side, however generous the warehouse team was.</p>
+        <table class="clean">
+          <tr><th>Where the caller sits</th><th>What has to say yes</th></tr>
+          <tr><td>Same account as the bucket</td><td>The identity policy <strong>or</strong> the bucket policy: "If an action is allowed by an identity-based policy, a resource-based policy, or both, then AWS allows the action."</td></tr>
+          <tr><td>Another account</td><td>The identity policy in the caller's account <strong>and</strong> the bucket policy in the owner's account</td></tr>
+        </table>
+        <p>Inside one account there are two exceptions to "one yes is enough": "IAM role trust policies and KMS key policies are exceptions to this logic, because they must explicitly allow access for principals." A trust policy always has to name its caller, even next door. Part 2 leans on that; session 4 meets it again on the lake's key.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Principal: the field that only the owner writes<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Look at the two documents in the figure. They share <code>Effect</code>, <code>Action</code> and <code>Resource</code>. Only the bucket policy carries <code>Principal</code>, the element that names who the statement is about. An identity policy never needs one: it is already attached to its principal. So when you are reading a cross-account path and want the owner side's answer, find the statement whose Principal names the caller.</p>
+        <p>Syntax is not tonight's subject. For how statements, wildcards and conditions are written, see <a href="https://phoebefu6.github.io/learn-aws-with-phoebe/courses/b2-iam-policies-as-code.html">learn-aws, IAM policies as code</a>; for roles and policies inside one account, <a href="https://phoebefu6.github.io/learn-aws-with-phoebe/courses/a3-who-can-touch-what.html">learn-aws, who can touch what</a>.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What an account principal like :root really means<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A bucket policy can name a whole account instead of one role: <code>"Principal": { "AWS": "arn:aws:iam::111122223333:root" }</code>. The word <code>root</code> misleads people. The Principal element page is explicit: "Using the account ARN in the <code>Principal</code> element does not limit permissions to only the root user of the account."</p>
+        <p>What it does instead: "This delegates authority to the account." The lake has said yes to the warehouse account as a whole, and the warehouse's administrators then decide which of their roles get to use that yes. The plain account id <code>111122223333</code> means the same; AWS says the two forms "behave the same way."</p>
+        <p>So an account principal opens the owner gate for everyone the caller account chooses to let through, and only them. A role in the warehouse whose own policy does not allow the call is still blocked, on the caller side. Scenario 3 in the build-along is exactly this case.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>Even a public bucket needs the caller side.</strong> A wildcard principal with Allow makes a resource public, and people assume that means anyone, anywhere, gets in. The Principal element page adds the catch for callers in other AWS accounts: "they must also have identity-based permissions in their account that allow them to access your resource." A team debugging "it is public, why is it denied?" is usually looking at the wrong account.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers role assumption versus direct resource grant, and organization condition keys</span>
+      <h2>Assume a role, or be granted directly</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">AWS gives two shapes for crossing the line: "you can attach a resource policy directly to the resource that you want to share, or use a role as a proxy." Both need two yeses. They differ in where the caller ends up standing, and in whose permissions it carries while it is there.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Path A: the evidence collector in the audit account 777788889999 passes gate 1, its own policy allows sts:AssumeRole, then gate 2, the trust policy in the lake account that names the collector, and becomes the evidence reader, a lake role filled orange, which reads the lake bucket inside the same account. Path B: the unload role in the warehouse account 111122223333 passes gate 1, its own policy allows PutObject, then gate 2, the bucket policy naming the unload role, and writes to the lake bucket while staying a warehouse role.">
+        <defs>
+          <filter id="s2bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="61" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s2bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s2bH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s2bL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s2bS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s2bA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s2bB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s2bN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s2bA" x="30" y="28">PATH A · AUDIT 777788889999</text>
+        <text class="s2bA" x="300" y="28">ASSUME A ROLE · INTO LAKE 444455556666</text>
+        <text class="s2bA" x="30" y="230">PATH B · WAREHOUSE 111122223333</text>
+        <text class="s2bA" x="300" y="230">DIRECT GRANT · TO LAKE 444455556666</text>
+
+        <g filter="url(#s2bSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="40" width="250" height="150" rx="14" transform="rotate(-0.2 145 115)" fill="#FFFFFF"/>
+          <rect x="290" y="40" width="570" height="150" rx="14" transform="rotate(0.1 575 115)" fill="#FFFFFF"/>
+          <rect x="36" y="80" width="218" height="60" rx="10" transform="rotate(-1 145 110)" fill="#FBF0F5"/>
+          <rect x="310" y="80" width="170" height="60" rx="10" transform="rotate(0.8 395 110)" fill="#FBF0F5"/>
+          <rect x="520" y="80" width="160" height="60" rx="10" transform="rotate(-0.8 600 110)" fill="#FF9900"/>
+          <rect x="700" y="80" width="150" height="60" rx="10" transform="rotate(1 775 110)" fill="#FFFFFF"/>
+          <path d="M258 110 L304 110" marker-end="url(#s2bAr)"/>
+          <path d="M484 110 L514 110" marker-end="url(#s2bAr)"/>
+          <path d="M684 110 L694 110" marker-end="url(#s2bAr)"/>
+
+          <rect x="20" y="242" width="250" height="150" rx="14" transform="rotate(0.2 145 317)" fill="#FFFFFF"/>
+          <rect x="290" y="242" width="570" height="150" rx="14" transform="rotate(-0.1 575 317)" fill="#FFFFFF"/>
+          <rect x="36" y="282" width="218" height="60" rx="10" transform="rotate(1 145 312)" fill="#FBF0F5"/>
+          <rect x="310" y="282" width="200" height="60" rx="10" transform="rotate(-0.8 410 312)" fill="#FBF0F5"/>
+          <rect x="700" y="282" width="150" height="60" rx="10" transform="rotate(-1 775 312)" fill="#FFFFFF"/>
+          <path d="M258 312 L304 312" marker-end="url(#s2bAr)"/>
+          <path d="M514 312 L694 312" marker-end="url(#s2bAr)"/>
+        </g>
+
+        <text class="s2bH" x="50" y="105">evidence collector</text>
+        <text class="s2bS" x="50" y="123">gate 1: may AssumeRole</text>
+        <text class="s2bH" x="324" y="105">gate 2 · trust policy</text>
+        <text class="s2bS" x="324" y="123">names the collector</text>
+        <text class="s2bH" x="534" y="105">evidence reader</text>
+        <text class="s2bL" x="534" y="123">a lake role</text>
+        <text class="s2bH" x="714" y="105">lake bucket</text>
+        <text class="s2bS" x="714" y="123">same account now</text>
+        <text class="s2bS" x="36" y="172">its own account says yes</text>
+        <text class="s2bB" x="310" y="172">reads as the reader inside the lake: its audit permissions are set aside</text>
+
+        <text class="s2bH" x="50" y="307">unload role</text>
+        <text class="s2bS" x="50" y="325">gate 1: may PutObject</text>
+        <text class="s2bH" x="324" y="307">gate 2 · bucket policy</text>
+        <text class="s2bS" x="324" y="325">names the unload role</text>
+        <text class="s2bH" x="714" y="307">lake bucket</text>
+        <text class="s2bS" x="714" y="325">caller stays outside</text>
+        <text class="s2bS" x="36" y="374">its own account says yes</text>
+        <text class="s2bB" x="310" y="374">never becomes a lake role: it keeps its warehouse permissions</text>
+
+        <text class="s2bN" x="20" y="422">A: you give up your own permissions and work inside the owner account. B: you keep yours and reach across.</text>
+        <text class="s2bS" x="20" y="442">Accounts, roles and policies: Constructed Ironbark Freight example.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - both paths pass two gates; only path A turns the caller into someone else on the far side</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>A role is a proxy; a resource policy is a direct grant<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>Path A, assume a role.</strong> The audit collector (777788889999, constructed) calls <code>sts:AssumeRole</code> on the lake's <code>ironbark-evidence-reader</code>. Two gates: the reader's <strong>trust policy</strong> in the lake must name the collector, and the collector's own identity policy in the audit account must allow <code>sts:AssumeRole</code> on the reader's ARN. AWS spells out the second half: "A policy that grants a user permission to assume a role must include a statement with the <code>Allow</code> effect on the following: The <code>sts:AssumeRole</code> action". Then the swap. On assuming a role, AWS says, "they give up their original permissions and take on the permissions assigned to the role". The read of the bucket that follows is a lake role reading a lake bucket, a same-account request.</p>
+        <p><strong>Path B, direct grant.</strong> The warehouse's unload role (111122223333) writes straight to the bucket, allowed by its own identity policy and by the bucket policy. With a resource policy, "the principal still works in the trusted account and does not have to give up their permissions to receive the role permissions." That is why a copy job likes path B: it can read on one side and write on the other in the same session.</p>
+        <table class="clean">
+          <tr><th></th><th>Assume a role</th><th>Direct grant</th></tr>
+          <tr><td>Owner side gate</td><td>Trust policy on the role</td><td>Resource policy on the bucket, key or datashare</td></tr>
+          <tr><td>Caller side gate</td><td>Allow on <code>sts:AssumeRole</code> for the role ARN</td><td>Allow on the action itself</td></tr>
+          <tr><td>Permissions while there</td><td>The role's only</td><td>The caller's own</td></tr>
+          <tr><td>When you must use it</td><td>The resource type has no resource-based policy</td><td>The resource type has one</td></tr>
+        </table>
+        <p>The last row is AWS's own rule of thumb: "Use a role as a proxy when you want to access resources in another account that do not support resource-based policies." Trust basics, and how a role's trust policy is written, are in <a href="https://phoebefu6.github.io/learn-aws-foundation-with-phoebe/courses/04-roles-trust-and-oidc.html">AWS Foundation, roles, trust and OIDC</a>.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Organization conditions: who is asking, and from where<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A <strong>condition key</strong> is a fact about the request that a policy can test. Four of them do most of the work on a cross-account bucket. The second column matters as much as the first: a key that is not in the request cannot match.</p>
+        <table class="clean">
+          <tr><th>Key</th><th>What it compares</th><th>When it is in the request</th></tr>
+          <tr><td><code>aws:PrincipalOrgID</code></td><td>The organization the caller belongs to</td><td>"only if the principal is a member of an organization"</td></tr>
+          <tr><td><code>aws:PrincipalAccount</code></td><td>The caller's account id</td><td>"for all requests, including anonymous requests"</td></tr>
+          <tr><td><code>aws:ResourceOrgID</code></td><td>The organization of the account that owns the resource</td><td>Only if the owning account is a member of an organization</td></tr>
+          <tr><td><code>aws:SourceVpce</code></td><td>The VPC endpoint the request came through</td><td>"only if the requester uses a VPC endpoint to make the request"</td></tr>
+        </table>
+        <p>For Ironbark, <code>aws:PrincipalOrgID</code> equal to <code>o-ir0nbark42</code> (constructed) is the estate test from session 1, written as a condition. What VPC endpoints are and why a bucket might insist on one is covered in <a href="https://phoebefu6.github.io/learn-aws-foundation-with-phoebe/courses/03-endpoints-instead-of-the-internet.html">AWS Foundation, endpoints instead of the internet</a>.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>The missing-key rule, and the shape of a guard deny<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A partner account outside Ironbark's organization sends no <code>aws:PrincipalOrgID</code> at all. What does a condition do with a key that is not there? The condition operators page gives two rules. A positive operator such as <code>StringEquals</code>: "the values do not match and the condition is <em>false</em>." A negated operator such as <code>StringNotLike</code>: "and the right key is not present, the condition is <em>true</em>."</p>
+        <p>That makes the safe shape of a guard a <strong>Deny with a negated operator</strong>. The build-along's bucket carries this one (constructed):</p>
+        <div class="prompt-box good"><span class="label">★ The organization guard on the lake bucket (constructed)</span>{
+  "Sid": "DenyOutsideOrg",
+  "Effect": "Deny",
+  "Principal": "*",
+  "Action": "s3:*",
+  "Resource": "arn:aws:s3:::ironbark-raw-apsoutheast/*",
+  "Condition": {
+    "StringNotEqualsIfExists": { "aws:PrincipalOrgID": "o-ir0nbark42" }
+  }
+}</div>
+        <p>A caller from another organization fails the comparison; a caller from no organization has no key, and AWS confirms that with <code>StringNotEqualsIfExists</code> in a Deny "the request is still denied even if the condition key is not present." Either way the deny fires, and an explicit deny beats every allow. Write the same intent as an Allow with <code>StringEquals</code> and you get the mirror image: a missing key makes the allow false, which is fine, but now the guard is one allow among many, and any other allow statement in the policy can still let the outsider in.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>Delete and recreate a role, and the trust breaks.</strong> When a trust or resource policy names a role by ARN, AWS stores it as the role's unique id, not the text. The Principal element page warns: "if you delete the role, then you break the relationship. The policy no longer applies, even if you recreate the role". A warehouse team that tears down and rebuilds its unload role with the same name finds the lake bucket refusing it, and the bucket policy still looks right on screen.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers the confused deputy problem and the external ID</span>
+      <h2>The confused deputy and the external ID</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Sooner or later a vendor asks for a role in your account: a monitoring tool, a cost reporter. You create the role, trust the vendor's account, hand over the role ARN. The vendor serves hundreds of customers from one account, and that is where the trouble starts. AWS calls it the <strong>confused deputy problem</strong>: "an entity that doesn't have permission to perform an action can coerce a more-privileged entity to perform the action."</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 442" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top panel, in red, the wrong way: customer B types Ironbark's role ARN into the vendor's tool; the vendor account 555555555555, the deputy, assumes Ironbark's lake role, whose trust policy trusts the vendor account only, and B reads Ironbark's data. Bottom panel: the trust policy requires sts:ExternalId; customer B asks for Ironbark's ARN, the vendor sends B's external ID with the call, and the trust policy gate, filled orange, expects Ironbark's ID, so the AssumeRole is refused.">
+        <defs>
+          <filter id="s2cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="73" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s2cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+          <marker id="s2cArR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#991B1B" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s2cH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s2cL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s2cS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s2cA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s2cB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s2cR { font: 800 11px Inter, sans-serif; fill: #991B1B; }
+          .s2cN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s2cR" x="30" y="28">WRONG WAY · NO EXTERNAL ID CONDITION ON IRONBARK'S ROLE</text>
+        <text class="s2cA" x="30" y="240">WITH THE CONDITION · THE TRUST POLICY REQUIRES sts:ExternalId</text>
+
+        <g filter="url(#s2cSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="40" width="840" height="170" rx="14" stroke="#991B1B" transform="rotate(0.1 440 125)" fill="#FEF2F2"/>
+          <rect x="40" y="90" width="190" height="60" rx="10" transform="rotate(-1 135 120)" fill="#FFFFFF"/>
+          <rect x="320" y="90" width="200" height="60" rx="10" transform="rotate(0.8 420 120)" fill="#FFFFFF"/>
+          <rect x="630" y="90" width="210" height="60" rx="10" stroke="#991B1B" transform="rotate(-0.8 735 120)" fill="#FCA5A5"/>
+          <path d="M234 120 L314 120" marker-end="url(#s2cAr)"/>
+          <path d="M524 120 L624 120" stroke="#991B1B" marker-end="url(#s2cArR)"/>
+
+          <rect x="20" y="252" width="840" height="150" rx="14" transform="rotate(-0.1 440 327)" fill="#FFFFFF"/>
+          <rect x="40" y="290" width="190" height="60" rx="10" transform="rotate(1 135 320)" fill="#FBF0F5"/>
+          <rect x="320" y="290" width="200" height="60" rx="10" transform="rotate(-0.8 420 320)" fill="#FBF0F5"/>
+          <rect x="630" y="290" width="210" height="60" rx="10" transform="rotate(0.8 735 320)" fill="#FF9900"/>
+          <path d="M234 320 L314 320" marker-end="url(#s2cAr)"/>
+          <path d="M524 320 L624 320" marker-end="url(#s2cAr)"/>
+        </g>
+
+        <text class="s2cH" x="54" y="116">customer B</text>
+        <text class="s2cS" x="54" y="134">types Ironbark's role ARN</text>
+        <text class="s2cH" x="334" y="116">vendor, the deputy</text>
+        <text class="s2cS" x="334" y="134">555555555555 · constructed</text>
+        <text class="s2cH" x="644" y="116">Ironbark's lake role</text>
+        <text class="s2cL" x="644" y="134">trusts the vendor account</text>
+        <text class="s2cR" x="40" y="186">The vendor assumes Ironbark's role on B's behalf, and B reads Ironbark's data. Role ARNs are not secret.</text>
+
+        <text class="s2cH" x="54" y="316">customer B</text>
+        <text class="s2cS" x="54" y="334">asks for Ironbark's ARN</text>
+        <text class="s2cH" x="334" y="316">vendor, the deputy</text>
+        <text class="s2cS" x="334" y="334">sends B's external ID</text>
+        <text class="s2cH" x="644" y="316">trust policy gate</text>
+        <text class="s2cL" x="644" y="334">expects Ironbark's ID</text>
+        <text class="s2cB" x="40" y="380">B's ID does not match the value in Ironbark's trust policy, so the AssumeRole is refused.</text>
+
+        <text class="s2cN" x="20" y="430">The vendor issues one external ID per customer and sends it in every AssumeRole call. Constructed example.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the vendor holds the power, customer B supplies the target; the external ID ties each call to the customer it is for</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Why the attack works<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Ironbark's role trusts the vendor's account (555555555555 here, constructed and outside Ironbark's organization). Customer B, another of the vendor's customers, types Ironbark's role ARN into the vendor's tool instead of its own. The vendor's account is trusted, so the vendor assumes the role and serves Ironbark's data to B. The vendor is the deputy: it has the permission; B has the intent.</p>
+        <p>Nothing secret was stolen. AWS's own example notes that the other customer "learned or guessed the <strong>AWS1:ExampleRole</strong>, which isn't a secret." Role ARNs are account id plus name, and both leak in screenshots, tickets and error messages all the time.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The external ID, and who chooses it<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The fix is a condition in the trust policy. The <strong>external ID</strong> is "an optional identifier that you can use in an IAM role trust policy to designate who can assume the role." The trust policy tests it with the <code>sts:ExternalId</code> condition key, and the vendor sends it with every <code>AssumeRole</code> call.</p>
+        <ul>
+          <li><strong>The vendor chooses it, not you.</strong> It "must be unique among Example Corp's customers and controlled by Example Corp, not its customers." If customers picked their own, B could simply pick Ironbark's.</li>
+          <li><strong>It is not a password.</strong> "AWS does not treat the external ID as a secret." Anyone allowed to view the role can read it. Its job is to bind each call to one customer, not to hide anything.</li>
+          <li><strong>Its format.</strong> Between 2 and 1,224 characters.</li>
+        </ul>
+        <p>With the condition in place, B's request reaches Ironbark's role carrying B's ID. The trust policy expects Ironbark's ID. No match, so the owner side refuses.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Two side notes that bite in practice<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>No console shortcut.</strong> "You cannot switch roles in the AWS Management Console to a role that requires an ExternalId value." Only the AssumeRole API can pass it, so a person testing a vendor role by clicking Switch Role will be refused even with everything correct.</p>
+        <p><strong>The same problem with AWS services.</strong> When the deputy is an AWS service principal (CloudTrail writing to a bucket, for example), there is no external ID. AWS points to <code>aws:SourceArn</code> and <code>aws:SourceAccount</code> instead: "We recommend using these condition keys whenever access to one of your resources is granted to an AWS service principal."</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>A good vendor tests your role before it trusts it.</strong> AWS's guidance to third parties includes a check that customers rarely know about: try the customer's role without the ID first. "If you can assume the role without the correct external ID, don't store the customer's role ARN in your system." When a vendor tells you your role is missing the condition, that is the deputy refusing to be confused. Thank them.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Read two policies, predict the verdict</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Five policy pairs from the Constructed Ironbark Freight example, each a request that crosses into the lake account (444455556666). The widget shows the request, the caller's identity policy on the left and the owner's resource policy on the right. You predict allowed or blocked; then it evaluates both sides with the same engine as the session 6 bench and names the side that decided. Both text boxes are editable, and the verdict follows your edits.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 396" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five small cards in a grid, three on top and two below. Each card has a numbered orange circle, a title, a caller gate and an owner gate joined by an arrow, and an empty dashed verdict slot. The titles: 1 role allows, bucket silent; 2 both name each other; 3 account principal, role silent; 4 both allow, plus a guard deny; 5 vendor, wrong external ID.">
+        <defs>
+          <filter id="s2dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="89" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s2dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s2dT { font: 700 11px Inter, sans-serif; fill: #2A1620; }
+          .s2dC { font: 800 12px Inter, sans-serif; fill: #2A1620; text-anchor: middle; }
+          .s2dL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s2dS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s2dA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s2dN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s2dA" x="20" y="26">FIVE PAIRS · PREDICT EACH ONE BEFORE YOU PRESS</text>
+
+        <g filter="url(#s2dSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="40" width="270" height="150" rx="12" transform="rotate(-0.3 155 115)" fill="#FFFFFF"/>
+          <rect x="305" y="40" width="270" height="150" rx="12" transform="rotate(0.3 440 115)" fill="#FFFFFF"/>
+          <rect x="590" y="40" width="270" height="150" rx="12" transform="rotate(-0.3 725 115)" fill="#FFFFFF"/>
+          <rect x="162" y="210" width="270" height="150" rx="12" transform="rotate(0.3 297 285)" fill="#FFFFFF"/>
+          <rect x="447" y="210" width="270" height="150" rx="12" transform="rotate(-0.3 582 285)" fill="#FFFFFF"/>
+
+          <circle cx="42" cy="62" r="12" fill="#FF9900"/>
+          <circle cx="327" cy="62" r="12" fill="#FF9900"/>
+          <circle cx="612" cy="62" r="12" fill="#FF9900"/>
+          <circle cx="184" cy="232" r="12" fill="#FF9900"/>
+          <circle cx="469" cy="232" r="12" fill="#FF9900"/>
+
+          <rect x="34" y="90" width="100" height="40" rx="8" transform="rotate(-1 84 110)" fill="#FBF0F5"/>
+          <rect x="176" y="90" width="100" height="40" rx="8" transform="rotate(1 226 110)" fill="#FBF0F5"/>
+          <path d="M138 110 L170 110" marker-end="url(#s2dAr)"/>
+          <rect x="319" y="90" width="100" height="40" rx="8" transform="rotate(1 369 110)" fill="#FBF0F5"/>
+          <rect x="461" y="90" width="100" height="40" rx="8" transform="rotate(-1 511 110)" fill="#FBF0F5"/>
+          <path d="M423 110 L455 110" marker-end="url(#s2dAr)"/>
+          <rect x="604" y="90" width="100" height="40" rx="8" transform="rotate(-1 654 110)" fill="#FBF0F5"/>
+          <rect x="746" y="90" width="100" height="40" rx="8" transform="rotate(1 796 110)" fill="#FBF0F5"/>
+          <path d="M708 110 L740 110" marker-end="url(#s2dAr)"/>
+          <rect x="176" y="260" width="100" height="40" rx="8" transform="rotate(1 226 280)" fill="#FBF0F5"/>
+          <rect x="318" y="260" width="100" height="40" rx="8" transform="rotate(-1 368 280)" fill="#FBF0F5"/>
+          <path d="M280 280 L312 280" marker-end="url(#s2dAr)"/>
+          <rect x="461" y="260" width="100" height="40" rx="8" transform="rotate(-1 511 280)" fill="#FBF0F5"/>
+          <rect x="603" y="260" width="100" height="40" rx="8" transform="rotate(1 653 280)" fill="#FBF0F5"/>
+          <path d="M565 280 L597 280" marker-end="url(#s2dAr)"/>
+
+          <g stroke-dasharray="5 5" fill="#FFFFFF">
+            <rect x="34" y="144" width="242" height="32" rx="8"/>
+            <rect x="319" y="144" width="242" height="32" rx="8"/>
+            <rect x="604" y="144" width="242" height="32" rx="8"/>
+            <rect x="176" y="314" width="242" height="32" rx="8"/>
+            <rect x="461" y="314" width="242" height="32" rx="8"/>
+          </g>
+        </g>
+
+        <text class="s2dC" x="42" y="66">1</text>
+        <text class="s2dC" x="327" y="66">2</text>
+        <text class="s2dC" x="612" y="66">3</text>
+        <text class="s2dC" x="184" y="236">4</text>
+        <text class="s2dC" x="469" y="236">5</text>
+        <text class="s2dT" x="62" y="66">Role allows, bucket silent</text>
+        <text class="s2dT" x="347" y="66">Both name each other</text>
+        <text class="s2dT" x="632" y="66">Account principal, role silent</text>
+        <text class="s2dT" x="204" y="236">Both allow, plus a guard deny</text>
+        <text class="s2dT" x="489" y="236">Vendor, wrong external ID</text>
+
+        <text class="s2dL" x="46" y="114">caller gate</text>
+        <text class="s2dL" x="188" y="114">owner gate</text>
+        <text class="s2dL" x="331" y="114">caller gate</text>
+        <text class="s2dL" x="473" y="114">owner gate</text>
+        <text class="s2dL" x="616" y="114">caller gate</text>
+        <text class="s2dL" x="758" y="114">owner gate</text>
+        <text class="s2dL" x="188" y="284">caller gate</text>
+        <text class="s2dL" x="330" y="284">owner gate</text>
+        <text class="s2dL" x="473" y="284">caller gate</text>
+        <text class="s2dL" x="615" y="284">owner gate</text>
+
+        <text class="s2dS" x="46" y="165">verdict:</text>
+        <text class="s2dS" x="331" y="165">verdict:</text>
+        <text class="s2dS" x="616" y="165">verdict:</text>
+        <text class="s2dS" x="188" y="335">verdict:</text>
+        <text class="s2dS" x="473" y="335">verdict:</text>
+
+        <text class="s2dN" x="20" y="384">Two gates per pair. Write allowed or blocked, and which gate decided, before the widget tells you.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - five pairs, two gates each; fill every verdict slot before you press a single button</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Read scenario 1 out loud.</strong> The widget opens on "Role policy allows, bucket policy is silent". Read the request line first: who calls, which action, on which resource, and which account owns it. Then read the left box (the unload role's identity policy, warehouse account) and the right box (the lake bucket's policy). Ask the two questions from Part 1: does any left statement allow this action on this resource? Does any right statement name this caller?</p>
+      </div>
+      <div class="step">
+        <p><strong>Predict all five on paper.</strong> Before you press a scenario button, write a verdict and a deciding side for each. Then press each button, choose "I predict" and read what the engine says.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · your prediction sheet (constructed scenarios)</span>1  Role policy allows, bucket policy is silent                         allowed / blocked   side: ______
+2  Both sides name each other                                          allowed / blocked   side: ______
+3  Bucket policy trusts the whole warehouse account, role policy silent allowed / blocked   side: ______
+4  Both allow, and the bucket also carries an organization guard       allowed / blocked   side: ______
+5  A vendor assumes Ironbark's role, but sends the wrong external ID   allowed / blocked   side: ______</div>
+      </div>
+    </div>
+
+    <div class="xas-bench" data-mode="pair"></div>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Check your sheet against the engine.</strong> These are the verdicts the widget prints for the five scenarios as they load.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · what the engine decides (constructed scenarios)</span>1  Blocked on the owner side    no bucket policy statement in 444455556666 names this caller
+2  Allowed                      UnloadToLakeBucket (warehouse) + AllowWarehouseUnload (lake)
+3  Blocked on the caller side   the bucket trusts 111122223333:root, but the BI refresh role's
+                                own policy only reads ironbark-warehouse-exports
+4  Blocked on the owner side    explicit deny DenyOutsideOrg: the partner (555555555555) is
+                                outside the organization, so it carries no aws:PrincipalOrgID
+5  Blocked on the owner side    the trust policy expects a different sts:ExternalId</div>
+        <p>Scenario 3 is the one most people get wrong. The account principal opened the owner gate for the warehouse account, which then has to let its own role through. The BI refresh role's policy never did. Scenario 4 is the guard from Part 2 at work: both sides allowed, and one explicit deny decided anyway.</p>
+      </div>
+      <div class="step">
+        <p><strong>Fix scenario 1 from the owner side.</strong> Press scenario 1 again. In the right-hand box, the bucket policy is a JSON array holding one statement for the lake's Glue reader. Put a comma after that statement's closing brace and paste this second statement before the final square bracket. Watch the verdict flip to allowed, with both deciding statements named.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · add this to the bucket policy array</span>{
+  "Sid": "AllowWarehouseUnload",
+  "Effect": "Allow",
+  "Principal": { "AWS": "arn:aws:iam::111122223333:role/ironbark-redshift-unload" },
+  "Action": "s3:PutObject",
+  "Resource": "arn:aws:s3:::ironbark-raw-apsoutheast/warehouse/shipments/*"
+}</div>
+        <p>Now try a variation: change the Resource to <code>arn:aws:s3:::ironbark-raw-apsoutheast/gold/*</code>. Blocked again, owner side. The owner gate opens only for the prefix the lake agreed to, which is how a bucket policy keeps the warehouse in its own lane.</p>
+      </div>
+      <div class="step">
+        <p><strong>Flip scenario 5, then ask why you should not.</strong> Press scenario 5. The request carries <code>sts:ExternalId = ironbark-7781</code>; the trust policy expects <code>vX9-ironbark-4471</code>. In the right-hand box, change the expected value to <code>ironbark-7781</code> and the verdict flips to allowed.</p>
+        <div class="prompt-box good"><span class="label">★ Step 5 · the one value to change in the trust policy</span>"Condition": { "StringEquals": { "sts:ExternalId": "ironbark-7781" } }</div>
+        <p>That proves the gate works. In real life it would be the wrong fix. The vendor issues the external ID and sends Ironbark's ID with Ironbark's calls; a call arriving with a different ID is either a vendor bug or another customer's request. The right response is a question to the vendor, not an edit to your trust policy.</p>
+      </div>
+      <div class="step">
+        <p><strong>Write the side that decided, every time.</strong> Go back to your sheet and next to each blocked verdict write the team you would call: the warehouse team for the caller side, the lake team for the owner side. That habit is the whole of session 6 in miniature.</p>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>Read the owner side first.</strong> When a cross-account request fails, open the resource policy before the identity policy. It is shorter, it is the only place a Principal names the caller, and it is where explicit denies like an organization guard usually live. If the owner side names the caller and denies nothing, then walk back to the caller's account.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 3</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find one resource policy.</strong> In your own estate, ask for one bucket policy, key policy or trust policy that names another account. Underline every Principal and say which account it delegates to.</li>
+      <li><strong>Spot an account principal.</strong> If any Principal ends in <code>:root</code> or is a bare account id, write down which roles in that account actually use it, and who decides.</li>
+      <li><strong>Role or grant.</strong> For the flow you named in session 1's homework, decide whether it should assume a role or be granted directly, and write one sentence on whose permissions it carries on the far side.</li>
+      <li><strong>Ask one vendor question.</strong> Pick one third-party tool with a role in your accounts and find out whether its trust policy requires an external ID. If nobody knows, that is the finding.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and session 2 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · A role's identity policy allows s3:GetObject on a bucket, and the bucket policy says nothing about that role. When does the read succeed?</p>
+      <button class="qopt" type="button">A · Always: the identity policy is enough anywhere</button>
+      <button class="qopt" type="button">B · Only when the role and the bucket are in the same account; across accounts the bucket policy must also allow it</button>
+      <button class="qopt" type="button">C · Only across accounts, because the owner side is skipped</button>
+      <button class="qopt" type="button">D · Never: every read needs a bucket policy, even in one account</button>
+      <p class="qwhy">Inside one account an allow in either an identity or a resource policy is enough. Across accounts AWS evaluates both accounts and both must return Allow.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · The lake bucket policy names "arn:aws:iam::111122223333:root" as Principal. What does that mean?</p>
+      <button class="qopt" type="button">A · Only the warehouse account's root user can get in</button>
+      <button class="qopt" type="button">B · Every role in the warehouse account gets in, whatever its own policy says</button>
+      <button class="qopt" type="button">C · Nobody gets in until the root user signs in</button>
+      <button class="qopt" type="button">D · The lake delegates to the warehouse account; its administrators must still allow a role before that role gets in</button>
+      <p class="qwhy">The account ARN "does not limit permissions to only the root user". It delegates to the account, and a role in it still needs its own identity policy to allow the call.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · Ironbark's vendor role requires an external ID. What does that protect against?</p>
+      <button class="qopt" type="button">A · Another customer of the vendor getting the vendor to use Ironbark's role on its behalf</button>
+      <button class="qopt" type="button">B · Someone stealing the vendor's password, because the external ID is a secret</button>
+      <button class="qopt" type="button">C · The vendor reading data it was granted</button>
+      <button class="qopt" type="button">D · Ironbark's own admins switching into the role from the console</button>
+      <p class="qwhy">The external ID stops the confused deputy: one per customer, chosen by the vendor, so a call made for customer B cannot assume Ironbark's role. AWS does not treat it as a secret.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, cross-account policy evaluation logic</span><span class="note">Two evaluations, trusted and trusting account, both must return Allow; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, policy evaluation logic</span><span class="note">One allow on either side inside an account; trust policy and key policy exceptions; explicit deny wins; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, cross account resource access in IAM</span><span class="note">Resource policy or role as a proxy; giving up original permissions; when a role is required; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, the confused deputy problem and access for third parties</span><span class="note">Definition, external ID chosen by the third party, not a secret, 2 to 1,224 characters, vendor-side test, console Switch Role limit, service-principal keys; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, global condition context keys</span><span class="note">aws:PrincipalOrgID, aws:PrincipalAccount, aws:ResourceOrgID, aws:SourceVpce and when each is present; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, Principal element and switching roles</span><span class="note">Account principal delegates to the account and does not mean only the root user; sts:AssumeRole allow on the caller side; recreated roles break trust; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, condition operators</span><span class="note">Missing key: positive operator false, negated operator true; a Deny with StringNotEqualsIfExists still denies; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">learn-aws, IAM policies as code</span><span class="note">Policy syntax linked rather than retaught</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Ironbark Freight</span><span class="note">Constructed example; its accounts, roles, five policy pairs and the vendor are invented for teaching</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Session 2 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Two documents, two accounts</b><span>Identity policy on the caller, in the caller's account. Resource policy on the bucket, key or role, in the owner's account. Across accounts both must allow.</span></div>
+      <div class="cheat-item"><b>Principal is the owner's word</b><span>Only a resource policy has a Principal. Find the statement that names the caller to read the owner side.</span></div>
+      <div class="cheat-item"><b>:root means the account</b><span>An account principal delegates to that account's administrators. It does not mean only the root user, and a role still needs its own allow.</span></div>
+      <div class="cheat-item"><b>Role or grant</b><span>Assume a role: two gates, and you give up your own permissions. Direct grant: two gates, and you keep yours. No resource policy on the type? Use a role.</span></div>
+      <div class="cheat-item"><b>External ID</b><span>Chosen by the vendor, one per customer, checked with sts:ExternalId in the trust policy. Not a secret; it stops the confused deputy.</span></div>
+      <div class="cheat-item"><b>Guard with a negated Deny</b><span>A missing key makes a positive operator false and a negated one true. Deny with StringNotEqualsIfExists on aws:PrincipalOrgID holds every outsider.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Sharing without copying. Session 3 opens Redshift data shares: a producer in the warehouse account, a consumer in the lake account, and a handshake in which each side does its part, in order, before a single query runs.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Session 2 of 6 · learn-cross-account-data-sharing-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="01-two-accounts-one-estate.html">← Prev: Two accounts, one estate</a> &nbsp;·&nbsp; <a href="03-redshift-data-shares.html">Next: Redshift data shares →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/xas-sample.js?v=2"></script>
+<script src="../assets/xas-live.js?v=3"></script>
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

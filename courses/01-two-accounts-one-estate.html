@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Session 1 of 6. Why a warehouse and a lake live in separate AWS accounts, what never leaving the estate means and does not mean, and the rule that both sides must say yes.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Two accounts, one estate - learn cross-account data sharing with phoebe">
+<meta property="og:description" content="Session 1 of 6. An account is a wall on purpose. Inside the estate is not a yes. Across the line, both sides must agree.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/courses/01-two-accounts-one-estate.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Two accounts, one estate - learn cross-account data sharing with phoebe">
+<meta name="twitter:description" content="Session 1 of 6. Separate accounts, one estate, and the both-sides rule.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Session 1 · Two accounts, one estate - learn cross-account data sharing with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=2">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-cross-account-data-sharing-with-phoebe</a> / Session 1 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Cross-Account Data Sharing with Phoebe · Session 1 of 6</div>
+    <h1>Two accounts, <span class="accent">one estate</span></h1>
+    <p class="sub">A data platform that grows past one team usually ends up in more than one AWS account: the warehouse in one, the lake in another, the auditors somewhere neither team can edit. The data still has to get from one to the other. Tonight we draw the account line, say what staying inside the company's own AWS estate does and does not promise, and meet the one rule every later session builds on: across an account line, both sides must say yes.</p>
+    <div class="chip-row">
+      <span class="chip level">🟢 Foundations</span>
+      <span class="chip audience">Data leaders and analysts who know the lake layers and have met IAM roles</span>
+      <span class="chip audience">Browser only, no AWS account needed</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · The wall, the estate, both sides</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: eight proposed flows</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">One question runs through all six sessions: for this request crossing an account line, did both sides say yes, which side decided, and where is the evidence? We carry one running case the whole way, the Constructed Ironbark Freight example: the parcel carrier from the series, whose Redshift warehouse lives in a warehouse account (111122223333), whose medallion lake lives in a lake account (444455556666), and whose audit work lives in a third account (777788889999). The company, its accounts and its policies are invented, and the account ids are the ones AWS uses in its own documentation. The AWS rules are real, read from the AWS documentation on 2026-11-30. Everything runs in the page: there is no account to open and nothing to install.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = do it yourself, in the page</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> Ironbark's three-account map, eight proposed data flows sorted into "stays inside the estate" and "leaves it", and the both-sides rule in one sentence. Sessions 2 to 5 each open one door in that map, and session 6 walks seven requests through every door and prints which side decided.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers why the warehouse and the lake are separate accounts</span>
+      <h2>An account is a wall, on purpose</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Inside one AWS account, a role with a broad policy reaches everything the policy names. That is convenient on day one and alarming by month six, when the warehouse team's unload role can also read the auditors' logs. Splitting the platform into accounts turns that convenience into a wall: a role in one account cannot touch a resource in another unless the other account agrees.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left panel, one account: an unload role with s3 star on star has arrows to three buckets, warehouse exports, lake raw bucket and audit logs, and reaches all three. Right panel, two accounts side by side: the same role in the warehouse account reaches the warehouse exports bucket, and its arrow to the lake raw bucket stops at the account line, marked orange, because the lake bucket's own policy must also say yes.">
+        <defs>
+          <filter id="s1aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="s1aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#B2577D" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="s1aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s1aH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s1aL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s1aS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s1aA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s1aN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+          .s1aB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+        </style>
+
+        <text class="s1aA" x="30" y="28">ONE ACCOUNT · 111122223333</text>
+        <text class="s1aA" x="466" y="28">WAREHOUSE · 111122223333</text>
+        <text class="s1aA" x="676" y="28">LAKE · 444455556666</text>
+
+        <g filter="url(#s1aSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="40" width="400" height="236" rx="14" transform="rotate(0.2 220 158)" fill="#FFFFFF"/>
+          <rect x="40" y="128" width="130" height="60" rx="10" transform="rotate(-1 105 158)" fill="#FBF0F5"/>
+          <rect x="250" y="62" width="154" height="46" rx="10" transform="rotate(0.8 327 85)" fill="url(#s1aHc)"/>
+          <rect x="250" y="135" width="154" height="46" rx="10" transform="rotate(-0.6 327 158)" fill="url(#s1aHc)"/>
+          <rect x="250" y="208" width="154" height="46" rx="10" transform="rotate(0.6 327 231)" fill="url(#s1aHc)"/>
+          <path d="M174 150 L244 88" marker-end="url(#s1aAr)"/>
+          <path d="M174 158 L244 158" marker-end="url(#s1aAr)"/>
+          <path d="M174 166 L244 228" marker-end="url(#s1aAr)"/>
+
+          <rect x="456" y="40" width="196" height="236" rx="14" transform="rotate(-0.2 554 158)" fill="#FFFFFF"/>
+          <rect x="666" y="40" width="196" height="236" rx="14" transform="rotate(0.2 764 158)" fill="#FFFFFF"/>
+          <rect x="474" y="128" width="130" height="60" rx="10" transform="rotate(1 539 158)" fill="#FBF0F5"/>
+          <rect x="474" y="208" width="160" height="46" rx="10" transform="rotate(-0.6 554 231)" fill="url(#s1aHc)"/>
+          <rect x="690" y="128" width="154" height="60" rx="10" transform="rotate(-0.8 767 158)" fill="url(#s1aHc)"/>
+          <path d="M539 192 L539 202" marker-end="url(#s1aAr)"/>
+          <path d="M608 158 L650 158"/>
+          <rect x="652" y="138" width="12" height="40" rx="4" fill="#FF9900"/>
+        </g>
+
+        <rect x="54" y="140" width="102" height="38" rx="6" fill="#FBF0F5"/>
+        <text class="s1aH" x="60" y="155">unload role</text>
+        <text class="s1aS" x="60" y="171">s3:* on *</text>
+        <rect x="262" y="72" width="130" height="26" rx="6" fill="#FFFFFF"/>
+        <text class="s1aL" x="270" y="90">warehouse exports</text>
+        <rect x="262" y="145" width="130" height="26" rx="6" fill="#FFFFFF"/>
+        <text class="s1aL" x="270" y="163">lake raw bucket</text>
+        <rect x="262" y="218" width="130" height="26" rx="6" fill="#FFFFFF"/>
+        <text class="s1aL" x="270" y="236">audit logs</text>
+
+        <rect x="488" y="140" width="102" height="38" rx="6" fill="#FBF0F5"/>
+        <text class="s1aH" x="494" y="155">unload role</text>
+        <text class="s1aS" x="494" y="171">s3:* on *</text>
+        <rect x="486" y="218" width="136" height="26" rx="6" fill="#FFFFFF"/>
+        <text class="s1aL" x="494" y="236">warehouse exports</text>
+        <rect x="702" y="145" width="130" height="26" rx="6" fill="#FFFFFF"/>
+        <text class="s1aL" x="710" y="163">lake raw bucket</text>
+        <text class="s1aB" x="690" y="214">the lake's policy must</text>
+        <text class="s1aB" x="690" y="230">also say yes</text>
+        <text class="s1aS" x="474" y="104">its own account: reached</text>
+
+        <text class="s1aN" x="20" y="306">Same role, same policy. In one account it reaches all three buckets; across the line it stops until the owner agrees.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the account line turns "my policy says s3:*" into "my policy says s3:*, and the owner also has to agree"</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Three reasons teams split accounts<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <table class="clean">
+          <tr><th>Reason</th><th>What it buys Ironbark</th></tr>
+          <tr><td><strong>Blast radius</strong></td><td>A mistake in the warehouse account, a leaked credential or a policy that is too wide, stops at the account line. To reach the lake it would also need the lake's own permission.</td></tr>
+          <tr><td><strong>Billing</strong></td><td>Each account gets its own line on the bill, so the warehouse's compute and the lake's storage are not one blended number.</td></tr>
+          <tr><td><strong>Ownership</strong></td><td>The warehouse team administers the warehouse account and the lake team the lake account. Neither can quietly change the other's rules.</td></tr>
+        </table>
+        <p>AWS's own guidance on running more than one account is quoted in <a href="https://phoebefu6.github.io/learn-aws-foundation-with-phoebe/courses/01-the-layer-everything-stands-on.html">AWS Foundation, session 1</a>. Here we take the split as given and learn what it costs to cross it.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The words AWS uses for the two sides<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The IAM documentation names the two accounts in every cross-account request: "the account where the principal exists is called the <em>trusted</em> account. The account where the resource exists is the <em>trusting</em> account."</p>
+        <p>Those words are easy to swap under pressure, so these sessions mostly say <strong>caller side</strong> (the account the request comes from, where the identity policy lives) and <strong>owner side</strong> (the account that owns the bucket, the key, the role or the datashare, where the resource policy lives). For Ironbark's nightly unload, the warehouse is the caller side and the lake is the owner side.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What the wall does not stop<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>An account line stops access that nobody granted. It does not stop access somebody did grant, however carelessly. The IAM guide is explicit that naming another account in a policy hands the decision to that account's administrators: "When you allow access to a different account, an administrator in that account must then grant access to an identity (IAM user or role) in that account."</p>
+        <p>So the wall is exactly as strong as the narrowest statement in the owner's policy. Session 2 reads those statements; session 6 counts what a wide one lets through.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The trusted account cannot hand on more than it got.</strong> AWS's page on cross-account resource access puts a ceiling on delegation: the trusted account "cannot delegate more access than the account itself has been granted." However generous the warehouse team is with its own roles, the most any of them can do in the lake is what the lake's policy allows the warehouse account in the first place.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers what "never leaves the estate" means and does not mean</span>
+      <h2>Inside the estate is not a yes</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Ironbark's data rule says data may move between its accounts but must never leave the company's own AWS estate. That sounds precise until someone asks what the estate is. For these sessions it is the set of accounts in Ironbark's AWS organization (o-ir0nbark42, constructed): seven accounts, managed together. A flow stays inside when both its ends are among them.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A dashed boundary labelled Ironbark's organization holds seven accounts: audit, lake and warehouse on the top row, management, sandbox, marketing and finance on the bottom row. An arrow from the lake down to the sandbox stays inside and is labelled inside, still wrong. Outside the boundary sit an account outside the organization and a laptop or email off AWS; arrows from the warehouse, a datashare to a partner, and from finance, an email, cross the boundary at orange marks.">
+        <defs>
+          <filter id="s1bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="23" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s1bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s1bH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s1bS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s1bA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s1bB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s1bN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s1bA" x="36" y="30">IRONBARK'S ORGANIZATION o-ir0nbark42 · THE ESTATE</text>
+        <text class="s1bA" x="700" y="30">OUTSIDE THE ESTATE</text>
+
+        <g filter="url(#s1bSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="42" width="640" height="236" rx="16" stroke-dasharray="9 7" transform="rotate(0.1 340 160)" fill="#FFFFFF"/>
+          <rect x="40" y="70" width="140" height="56" rx="10" transform="rotate(-0.8 110 98)" fill="#FBF0F5"/>
+          <rect x="190" y="70" width="140" height="56" rx="10" transform="rotate(0.7 260 98)" fill="#FBF0F5"/>
+          <rect x="340" y="70" width="140" height="56" rx="10" transform="rotate(-0.6 410 98)" fill="#FBF0F5"/>
+          <rect x="40" y="190" width="140" height="56" rx="10" transform="rotate(0.6 110 218)" fill="#FFFFFF"/>
+          <rect x="190" y="190" width="140" height="56" rx="10" transform="rotate(-0.7 260 218)" fill="#FFFFFF"/>
+          <rect x="340" y="190" width="140" height="56" rx="10" transform="rotate(0.8 410 218)" fill="#FFFFFF"/>
+          <rect x="490" y="190" width="140" height="56" rx="10" transform="rotate(-0.5 560 218)" fill="#FFFFFF"/>
+          <rect x="700" y="70" width="160" height="56" rx="10" transform="rotate(1 780 98)" fill="#FFFFFF"/>
+          <rect x="700" y="190" width="160" height="56" rx="10" transform="rotate(-1 780 218)" fill="#FFFFFF"/>
+          <path d="M260 130 L260 184" marker-end="url(#s1bAr)"/>
+          <path d="M484 98 L694 98" marker-end="url(#s1bAr)"/>
+          <path d="M634 218 L694 218" marker-end="url(#s1bAr)"/>
+          <circle cx="660" cy="98" r="7" fill="#FF9900"/>
+          <circle cx="660" cy="218" r="7" fill="#FF9900"/>
+        </g>
+
+        <text class="s1bH" x="54" y="94">audit</text>
+        <text class="s1bS" x="54" y="111">777788889999</text>
+        <text class="s1bH" x="204" y="94">lake</text>
+        <text class="s1bS" x="204" y="111">444455556666</text>
+        <text class="s1bH" x="354" y="94">warehouse</text>
+        <text class="s1bS" x="354" y="111">111122223333</text>
+        <text class="s1bH" x="54" y="214">management</text>
+        <text class="s1bS" x="54" y="231">333333333333</text>
+        <text class="s1bH" x="204" y="214">sandbox</text>
+        <text class="s1bS" x="204" y="231">123456789012</text>
+        <text class="s1bH" x="354" y="214">marketing</text>
+        <text class="s1bS" x="354" y="231">210987654321</text>
+        <text class="s1bH" x="504" y="214">finance</text>
+        <text class="s1bS" x="504" y="231">111111111111</text>
+        <text class="s1bH" x="714" y="94">outside account</text>
+        <text class="s1bS" x="714" y="111">999988887777</text>
+        <text class="s1bH" x="714" y="214">off AWS</text>
+        <text class="s1bS" x="714" y="231">a laptop, an email</text>
+        <text class="s1bB" x="272" y="162">copy to the sandbox: inside, still wrong</text>
+        <text class="s1bS" x="500" y="88">datashare to a partner</text>
+
+        <text class="s1bN" x="20" y="308">Inside the estate means both ends are Ironbark accounts. It is a necessary condition, never a yes by itself.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - two arrows leave the estate at the orange marks; the one that stays inside is still a copy nobody approved</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>What "never leaves the estate" promises<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>It promises that every copy and every reader of the data is an Ironbark account, administered under Ironbark's organization. That matters because an organization gives the owner side something to check: the IAM condition key <code>aws:PrincipalOrgID</code> lets a policy "compare the identifier of the organization in AWS Organizations to which the requesting principal belongs with the identifier specified in the policy." A bucket can say "only principals from my organization", and session 2 shows how.</p>
+        <p>It also promises less than people hear. It says nothing about which Ironbark account should have the data. The marketing account is inside the estate; that does not make it a sensible reader of raw shipment records.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Three ways data quietly leaves<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <ol>
+          <li><strong>A wrong account id.</strong> Redshift's authorise step takes a consumer identifier that the CLI reference describes as "an Amazon Web Services account ID or a keyword, such as ADX". Any twelve digits are accepted as an account; nothing checks that they belong to your organization. Session 6 types the wrong ones on purpose.</li>
+          <li><strong>A download.</strong> A query result saved to a laptop has left AWS altogether, whatever account it came from.</li>
+          <li><strong>A policy wider than intended.</strong> A statement that names "any principal" with no organization condition reaches past the estate. Session 2 reads one.</li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Copy or share: where the disagreement starts<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Ironbark has two ways to get warehouse data into the lake account. It can <strong>copy</strong> it: an UNLOAD writes files into the lake bucket (session 4). Or it can <strong>share</strong> it: a Redshift datashare, which AWS describes as a way to "share live data, without having to create a copy or move it" (session 3).</p>
+        <p>Neither is simply right. A copy gives the lake its own files to process with any tool, and creates a second set of data to govern and keep fresh. A share keeps one copy and adds a live access path that has to be watched. No AWS page read for these sessions ranks them, and teams argue both ways; the bench in session 6 prints the copy count so you can see the trade.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>"Inside" is checked per request, not per company.</strong> The <code>aws:PrincipalOrgID</code> key only exists for some callers: AWS notes it "is included in the request context only if the principal is a member of an organization." A request from an account outside any organization simply does not carry it, and a policy has to be written so that a missing key cannot read as a pass. Session 2 shows the condition operator that gets this right.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers the both-sides rule</span>
+      <h2>Across the line, both sides must say yes</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Every session from here on is a variation of one rule from the IAM documentation. When a principal in one account calls a resource in another, AWS evaluates the request twice, once in each account, and "the request is allowed only if both evaluations return a decision of <code>Allow</code>."</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A request from the unload role passes two gates in a row. Gate one sits in the warehouse account: the identity policy, does my own account let me. Gate two sits in the lake account: the bucket policy, does the owner let you. Only then does it reach the lake bucket, filled orange. Under the gates: an explicit deny in either account ends the request.">
+        <defs>
+          <filter id="s1cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="37" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s1cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s1cH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s1cS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s1cA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s1cB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s1cN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s1cA" x="210" y="34">CALLER SIDE · WAREHOUSE 111122223333</text>
+        <text class="s1cA" x="480" y="34">OWNER SIDE · LAKE 444455556666</text>
+
+        <g filter="url(#s1cSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="200" y="46" width="250" height="180" rx="14" transform="rotate(-0.2 325 136)" fill="#FFFFFF"/>
+          <rect x="470" y="46" width="250" height="180" rx="14" transform="rotate(0.2 595 136)" fill="#FFFFFF"/>
+          <rect x="20" y="100" width="150" height="70" rx="10" transform="rotate(-1.2 95 135)" fill="#FBF0F5"/>
+          <rect x="226" y="100" width="198" height="70" rx="10" transform="rotate(0.6 325 135)" fill="#FBF0F5"/>
+          <rect x="496" y="100" width="198" height="70" rx="10" transform="rotate(-0.6 595 135)" fill="#FBF0F5"/>
+          <rect x="746" y="100" width="114" height="70" rx="10" transform="rotate(1.2 803 135)" fill="#FF9900"/>
+          <path d="M174 135 L220 135" marker-end="url(#s1cAr)"/>
+          <path d="M428 135 L490 135" marker-end="url(#s1cAr)"/>
+          <path d="M698 135 L740 135" marker-end="url(#s1cAr)"/>
+        </g>
+
+        <text class="s1cH" x="34" y="130">unload role</text>
+        <text class="s1cS" x="34" y="147">s3:PutObject</text>
+        <text class="s1cH" x="240" y="130">1 · identity policy</text>
+        <text class="s1cS" x="240" y="147">does my own account let me?</text>
+        <text class="s1cH" x="510" y="130">2 · bucket policy</text>
+        <text class="s1cS" x="510" y="147">does the owner let you?</text>
+        <text class="s1cH" x="760" y="130">lake bucket</text>
+        <text class="s1cH" x="760" y="147">arrives</text>
+        <text class="s1cB" x="226" y="200">an explicit deny here ends it</text>
+        <text class="s1cB" x="496" y="200">an explicit deny here ends it</text>
+
+        <text class="s1cN" x="20" y="262">Inside one account, one yes on either side is usually enough. Across accounts, both gates must open.</text>
+        <text class="s1cS" x="20" y="282">The rule is AWS's; the role, the bucket and the account ids are the Constructed Ironbark Freight example.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - two gates in two accounts, owned by two teams; the request needs both</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>One yes in one account, two yeses across<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The contrast is the whole lesson. Inside one account, AWS's general evaluation page says: "If an action is allowed by an identity-based policy, a resource-based policy, or both, then AWS allows the action." Either side can carry the yes.</p>
+        <p>Across accounts, the cross-account page requires both: "To allow cross-account access, you attach a resource-based policy to the resource that you want to share. You must also attach an identity-based policy to the identity..." Move Ironbark's lake into its own account and every request that used to work on one yes now needs a second one, written by a different team.</p>
+        <table class="clean">
+          <tr><th>Where the caller sits</th><th>What has to say yes</th></tr>
+          <tr><td>Same account as the bucket</td><td>The identity policy <strong>or</strong> the bucket policy</td></tr>
+          <tr><td>Another account</td><td>The identity policy in the caller's account <strong>and</strong> the bucket policy in the owner's account</td></tr>
+        </table>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>An explicit deny on either side ends it<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Allows have to come from both sides; a deny only has to come from one. The evaluation page puts it in five words, "An explicit deny overrides an explicit allow", and the cross-account page works an example in which a role's own deny statement blocks a write that the other account allowed: "Because the request is explicitly denied within one of the accounts, the final decision is to deny the request."</p>
+        <p>That asymmetry is useful. It means the owner side can put a guard on its bucket (deny anyone outside the organization) that no caller-side policy can undo. Session 6 adds exactly that guard and shows it changes no planned verdict.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Two exceptions inside one account<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The one-yes rule inside an account has two documented exceptions: "IAM role trust policies and KMS key policies are exceptions to this logic, because they must explicitly allow access for principals." A KMS key ignores an identity policy unless its own key policy lets it count. Session 4 meets this when the unload needs the lake's key, and session 2 when a role is assumed.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The S3 guide says it in plain words.</strong> AWS's walkthrough of a bucket owner granting another account access ends with the both-sides rule written for people rather than policy engines: "As long as the user has permission from both the resource owner and the parent account, the user will be able to access the resource." The parent account is the caller side; the resource owner is the owner side.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Sort eight proposed flows</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Ironbark's platform team (Constructed Ironbark Freight example) has a list of eight data flows that people have asked for this quarter. Before anyone writes a policy, the first question is the cheapest one: does the flow stay inside the estate, or does it leave? You decide each one; the widget then checks both endpoints against the organization's member list.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Eight numbered flows in a row at the top, unsorted. Below, two bins: inside the estate, where both ends are organization accounts, with five dashed slots; and leaves the estate, where one end is outside the organization or off AWS, with three dashed slots.">
+        <defs>
+          <filter id="s1dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="41" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+        </defs>
+        <style>
+          .s1dH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s1dL { font: 800 12px Inter, sans-serif; fill: #2A1620; text-anchor: middle; }
+          .s1dS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s1dA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s1dN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s1dA" x="30" y="28">EIGHT FLOWS, IN THE ORDER THEY WERE ASKED FOR</text>
+        <text class="s1dA" x="30" y="118">TWO BINS</text>
+
+        <g filter="url(#s1dSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="80" cy="64" r="18" fill="#FF9900"/>
+          <circle cx="182" cy="64" r="18" fill="#FF9900"/>
+          <circle cx="284" cy="64" r="18" fill="#FF9900"/>
+          <circle cx="386" cy="64" r="18" fill="#FF9900"/>
+          <circle cx="488" cy="64" r="18" fill="#FF9900"/>
+          <circle cx="590" cy="64" r="18" fill="#FF9900"/>
+          <circle cx="692" cy="64" r="18" fill="#FF9900"/>
+          <circle cx="794" cy="64" r="18" fill="#FF9900"/>
+          <rect x="30" y="132" width="470" height="96" rx="12" transform="rotate(-0.3 265 180)" fill="#FBF0F5"/>
+          <rect x="530" y="132" width="320" height="96" rx="12" transform="rotate(0.3 690 180)" fill="#FFFFFF"/>
+          <g stroke-dasharray="5 5" fill="#FFFFFF">
+            <circle cx="90" cy="200" r="16"/><circle cx="150" cy="200" r="16"/><circle cx="210" cy="200" r="16"/><circle cx="270" cy="200" r="16"/><circle cx="330" cy="200" r="16"/>
+            <circle cx="590" cy="200" r="16"/><circle cx="650" cy="200" r="16"/><circle cx="710" cy="200" r="16"/>
+          </g>
+        </g>
+
+        <text class="s1dL" x="80" y="68">1</text>
+        <text class="s1dL" x="182" y="68">2</text>
+        <text class="s1dL" x="284" y="68">3</text>
+        <text class="s1dL" x="386" y="68">4</text>
+        <text class="s1dL" x="488" y="68">5</text>
+        <text class="s1dL" x="590" y="68">6</text>
+        <text class="s1dL" x="692" y="68">7</text>
+        <text class="s1dL" x="794" y="68">8</text>
+
+        <text class="s1dH" x="46" y="158">Inside the estate</text>
+        <text class="s1dS" x="46" y="174">both ends are organization accounts</text>
+        <text class="s1dH" x="546" y="158">Leaves the estate</text>
+        <text class="s1dS" x="546" y="174">one end outside the organization or off AWS</text>
+
+        <text class="s1dN" x="30" y="256">Sort by the two endpoints only. Whether a flow is a good idea is the next question, not this one.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - eight flows and two bins; the bins say where data goes, not whether it should</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Read the list.</strong> These are the eight requests on the platform team's board. Before you click, say out loud where each one starts and where it ends: an Ironbark account, an account outside the organization, or somewhere off AWS.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · Ironbark's request board, unsorted (constructed)</span>1  Redshift UNLOAD from the warehouse account to the lake bucket
+2  Lake analysts query the warehouse datashare
+3  Organization trail delivers log files to the audit account
+4  Replicate the lake bucket into the sandbox account for testing
+5  Authorise the datashare to a partner carrier's AWS account
+6  Analyst downloads a query result to a laptop
+7  Email a weekly CSV of late parcels to a customer
+8  Marketing account reads gold tables through a bucket policy</div>
+      </div>
+      <div class="step">
+        <p><strong>Sort all eight.</strong> Choose a bin for each flow. The widget checks both endpoints against the organization's member list and tells you the endpoints it used, so a miss shows you where the flow really ends.</p>
+      </div>
+    </div>
+
+    <div class="xas-bench" data-mode="classify"></div>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Look at the two that feel wrong.</strong> Flow 4, the copy into the sandbox, stays inside the estate: both ends are Ironbark accounts. Flow 8, marketing reading gold tables, stays inside too. Neither is approved by being inside; each still needs both sides to say yes, and a reason to.</p>
+      </div>
+      <div class="step">
+        <p><strong>Mark the copies.</strong> Next to each inside flow, write "copy" or "no copy". The widget notes it for each flow. Two of the inside flows move no data at all: the datashare query and the marketing read through a bucket policy. One is not a data flow you would ever want to stop: the trail delivering logs to the audit account.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · Ironbark's sorted board (constructed)</span>INSIDE   1 UNLOAD to the lake (copy) · 2 datashare query (no copy) · 3 trail to audit (copy of logs)
+         4 sandbox replica (copy) · 8 marketing read (no copy)
+LEAVES   5 datashare to a partner account · 6 laptop download · 7 emailed CSV</div>
+      </div>
+      <div class="step">
+        <p><strong>Write the next question for each inside flow.</strong> For flows 1, 2, 4 and 8, write who would have to say yes on the caller side and on the owner side. That list is the agenda for sessions 2 to 4.</p>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>Sort before you secure.</strong> Two minutes with the endpoints settles a question that otherwise surfaces in a review months later. Anything in the "leaves" bin needs a different conversation: a contract, a legal basis, a data owner who signs it. Anything in the "inside" bin still needs both sides to say yes.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 2</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Draw your own account map.</strong> List the AWS accounts your data touches, even roughly. If you cannot, write down who could: that is a finding too.</li>
+      <li><strong>Sort three real flows.</strong> Pick three ways data moves between those accounts and put each in "inside" or "leaves".</li>
+      <li><strong>Find one copy.</strong> For one inside flow, ask whether it copies data or shares it live, and who owns the copy.</li>
+      <li><strong>Name both sides for one flow.</strong> Write the caller-side account and the owner-side account, and the team that administers each. Bring it to session 2.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and session 1 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · The warehouse's unload role has s3:* on every resource. It writes to a bucket in the lake account and gets AccessDenied. What is the most likely reason?</p>
+      <button class="qopt" type="button">A · s3:* does not include PutObject</button>
+      <button class="qopt" type="button">B · Cross-account writes are not possible in S3</button>
+      <button class="qopt" type="button">C · Its own account said yes, but the lake bucket's policy does not, and across accounts both must</button>
+      <button class="qopt" type="button">D · The role needs an hour to take effect</button>
+      <p class="qwhy">Across accounts AWS evaluates the request in both accounts and allows it only if both return Allow. A broad identity policy is one yes; the owner's bucket policy is the other.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">2 · Ironbark wants to replicate the lake bucket into its own sandbox account. Inside or outside the estate?</p>
+      <button class="qopt" type="button">A · Outside: a sandbox is never part of the estate</button>
+      <button class="qopt" type="button">B · Inside: both ends are Ironbark accounts, which says nothing about whether it should happen</button>
+      <button class="qopt" type="button">C · Inside, so it is approved</button>
+      <button class="qopt" type="button">D · It depends on the bucket's encryption</button>
+      <p class="qwhy">Both ends are in Ironbark's organization, so the flow stays inside. Inside is a necessary condition, never a yes by itself.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · The lake account allows a write; the warehouse account's role carries an explicit deny for that bucket. What happens?</p>
+      <button class="qopt" type="button">A · Denied: an explicit deny in either account ends the request</button>
+      <button class="qopt" type="button">B · Allowed: the owner side wins</button>
+      <button class="qopt" type="button">C · Allowed: allows and denies cancel out</button>
+      <button class="qopt" type="button">D · It depends which policy was written last</button>
+      <p class="qwhy">An explicit deny overrides an explicit allow, and the cross-account example in the IAM guide shows a deny in one account deciding the request.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, cross-account policy evaluation logic</span><span class="note">Trusted and trusting accounts; both evaluations must return Allow; an explicit deny in one account decides; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, policy evaluation logic</span><span class="note">One allow on either side inside an account; explicit deny overrides allow; trust and key policy exceptions; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, cross account resource access and the Principal element</span><span class="note">The trusted account cannot delegate more than it was granted; naming an account delegates to its administrators; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, global condition keys</span><span class="note">aws:PrincipalOrgID, and when it is present in a request; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon S3 User Guide, cross-account bucket permissions walkthrough</span><span class="note">Permission from both the resource owner and the parent account; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Redshift data sharing and the CLI authorise step</span><span class="note">Named here (live data with no copy; consumer identifier); taught in session 3</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Why run several accounts</span><span class="note">Linked to AWS Foundation session 1, which quotes AWS's multi-account guidance; copy or share taught as an open question</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Ironbark Freight</span><span class="note">Constructed example; its organization, seven accounts and eight flows are invented for teaching</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Session 1 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>The account line</b><span>A role in one account cannot touch a resource in another unless the other account agrees.</span></div>
+      <div class="cheat-item"><b>Caller side, owner side</b><span>Caller side: where the request comes from, the identity policy. Owner side: who owns the resource, the resource policy.</span></div>
+      <div class="cheat-item"><b>Both must say yes</b><span>Across accounts, AWS allows a request only if both evaluations return Allow.</span></div>
+      <div class="cheat-item"><b>One yes inside</b><span>Inside one account, either side's allow is enough, except for trust policies and KMS key policies.</span></div>
+      <div class="cheat-item"><b>Deny wins</b><span>An explicit deny in either account ends the request.</span></div>
+      <div class="cheat-item"><b>Inside is not a yes</b><span>Inside the estate means both ends are organization accounts. It is necessary, never sufficient.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Both sides, written down. Session 2 reads an identity policy and a bucket policy side by side, compares assuming a role with a direct grant, meets the confused deputy and the external ID, and puts an organization condition on the owner side.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Session 1 of 6 · learn-cross-account-data-sharing-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="../index.html">← Course home</a> &nbsp;·&nbsp; <a href="02-both-sides-must-say-yes.html">Next: Both sides must say yes →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/xas-sample.js?v=2"></script>
+<script src="../assets/xas-live.js?v=3"></script>
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

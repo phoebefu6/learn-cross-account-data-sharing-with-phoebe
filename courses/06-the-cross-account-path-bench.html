@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Session 6 of 6. The cross-account path bench: seven requests walked across Ironbark's account lines through six set-ups, a shortcut that opens the door to the whole organization, and one wrong account id.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="The cross-account path bench - learn cross-account data sharing with phoebe">
+<meta property="og:description" content="Session 6 of 6. For every request: did both sides say yes, which side decided, and where is the evidence? Computed in your browser.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/courses/06-the-cross-account-path-bench.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The cross-account path bench - learn cross-account data sharing with phoebe">
+<meta name="twitter:description" content="Session 6 of 6. Climb the ladder, take the shortcut, type the wrong account id.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Session 6 · The cross-account path bench - learn cross-account data sharing with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=2">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-cross-account-data-sharing-with-phoebe</a> / Session 6 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Cross-Account Data Sharing with Phoebe · Session 6 of 6</div>
+    <h1>The cross-account <span class="accent">path bench</span></h1>
+    <p class="sub">Five sessions built the pieces: the account line, both sides of a policy, a datashare, an unload with a key, and the trail that records it all. Tonight they run together. Seven requests cross Ironbark's account lines, six set-ups climb from one account to an organization guard and trail, and for every request the bench prints whether both sides said yes, which side decided, which statement decided, and where the evidence lives.</p>
+    <div class="chip-row">
+      <span class="chip level">🔴 Capstone</span>
+      <span class="chip audience">Data leaders and analysts who know the lake layers and have met IAM roles</span>
+      <span class="chip audience">Browser only, no AWS account needed</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · How it decides, the shortcut, the evidence</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: climb, then break it</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">The question has not changed since session 1: for this request crossing an account line, did both sides say yes, which side decided, and where is the evidence? What changes tonight is that a machine answers it for every request at once. The configuration is the Constructed Ironbark Freight example: three working accounts (warehouse 111122223333, lake 444455556666, audit 777788889999), four more in the organization, and one account outside it. The roles, policies and datashare are invented. The evaluation rules are AWS's, read from the documentation on 2026-11-30, and they are computed live in this page.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = do it yourself, in the page</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A scorecard for six ways of running Ironbark's accounts: how many planned requests arrive, how many must-hold requests are held, how many copies of the data exist, how many other accounts the owner side would admit, and how many requests leave a durable record. Plus two numbers that only appear when something goes wrong: six accounts admitted by one shortcut, and one outside account let in by one wrong id.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers how the bench walks a request</span>
+      <h2>How the bench walks a request</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A request on the bench is a short chain of calls. Ironbark's nightly UNLOAD is two: write a file into the lake bucket, and ask the lake key for a data key to encrypt it. Each call is checked on the caller side and on the owner side, in the order AWS documents, and the walk stops at the first refusal.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The UNLOAD request as two hops. Hop 1, s3:PutObject on the lake bucket: caller side identity policy statement UnloadToLakeBucket, owner side bucket policy statement AllowWarehouseUnload, CloudTrail record PutObject, a data event that trails skip by default. Hop 2, kms:GenerateDataKey on the lake key: caller side UseLakeKeyForUnload, owner side key policy AllowWarehouseUnloadKeyUse, record GenerateDataKey logged in both accounts. A band underneath: deny first on either side, then both sides, and the first refusal stops the walk.">
+        <defs>
+          <filter id="s6aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="61" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="s6aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#B2577D" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="s6aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s6aH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s6aS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s6aA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s6aW { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s6aN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s6aA" x="20" y="34">HOP</text>
+        <text class="s6aA" x="200" y="34">CALLER SIDE · WAREHOUSE</text>
+        <text class="s6aA" x="420" y="34">OWNER SIDE · LAKE</text>
+        <text class="s6aA" x="640" y="34">CLOUDTRAIL RECORD</text>
+
+        <g filter="url(#s6aSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="52" width="160" height="64" rx="10" transform="rotate(-0.8 100 84)" fill="#FFFFFF"/>
+          <rect x="200" y="52" width="196" height="64" rx="10" transform="rotate(0.6 298 84)" fill="#FBF0F5"/>
+          <rect x="420" y="52" width="196" height="64" rx="10" transform="rotate(-0.6 518 84)" fill="#FBF0F5"/>
+          <rect x="640" y="52" width="220" height="64" rx="10" transform="rotate(0.5 750 84)" fill="#FFFFFF"/>
+          <rect x="20" y="152" width="160" height="64" rx="10" transform="rotate(0.8 100 184)" fill="#FFFFFF"/>
+          <rect x="200" y="152" width="196" height="64" rx="10" transform="rotate(-0.6 298 184)" fill="#FBF0F5"/>
+          <rect x="420" y="152" width="196" height="64" rx="10" transform="rotate(0.6 518 184)" fill="#FBF0F5"/>
+          <rect x="640" y="152" width="220" height="64" rx="10" transform="rotate(-0.5 750 184)" fill="#FF9900"/>
+          <path d="M184 84 L194 84" marker-end="url(#s6aAr)"/>
+          <path d="M400 84 L414 84" marker-end="url(#s6aAr)"/>
+          <path d="M620 84 L634 84" marker-end="url(#s6aAr)"/>
+          <path d="M184 184 L194 184" marker-end="url(#s6aAr)"/>
+          <path d="M400 184 L414 184" marker-end="url(#s6aAr)"/>
+          <path d="M620 184 L634 184" marker-end="url(#s6aAr)"/>
+          <path d="M100 120 L100 146" marker-end="url(#s6aAr)"/>
+          <rect x="20" y="244" width="840" height="40" rx="10" transform="rotate(0.1 440 264)" fill="url(#s6aHc)"/>
+        </g>
+
+        <text class="s6aH" x="34" y="80">1 · s3:PutObject</text>
+        <text class="s6aS" x="34" y="97">lake bucket</text>
+        <text class="s6aH" x="214" y="80">identity policy</text>
+        <text class="s6aS" x="214" y="97">UnloadToLakeBucket</text>
+        <text class="s6aH" x="434" y="80">bucket policy</text>
+        <text class="s6aS" x="434" y="97">AllowWarehouseUnload</text>
+        <text class="s6aH" x="654" y="80">PutObject</text>
+        <text class="s6aS" x="654" y="97">a data event: off unless a trail asks</text>
+
+        <text class="s6aH" x="34" y="180">2 · GenerateDataKey</text>
+        <text class="s6aS" x="34" y="197">lake key</text>
+        <text class="s6aH" x="214" y="180">identity policy</text>
+        <text class="s6aS" x="214" y="197">UseLakeKeyForUnload</text>
+        <text class="s6aH" x="434" y="180">key policy</text>
+        <text class="s6aS" x="434" y="197">AllowWarehouseUnloadKeyUse</text>
+        <text class="s6aW" x="654" y="180">GenerateDataKey</text>
+        <text class="s6aW" x="654" y="197">logged in both accounts</text>
+
+        <rect x="150" y="252" width="580" height="24" rx="6" fill="#FFFFFF"/>
+        <text class="s6aH" x="164" y="268">Deny first, on either side. Then both sides. The first refusal stops the walk.</text>
+
+        <text class="s6aN" x="20" y="314">Statement names are the Constructed Ironbark Freight example; the order of checks is AWS's.</text>
+        <text class="s6aS" x="20" y="334">Hop 2 is the one this figure is about: a KMS call is a management event, recorded on both sides.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - one request, two hops, four statements; the record column is where session 5 meets session 6</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>The order the engine checks, every hop<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <table class="clean">
+          <tr><th>Step</th><th>What the engine asks</th><th>Where it comes from</th></tr>
+          <tr><td>1</td><td>Does any statement on either side explicitly deny this call?</td><td>"An explicit deny overrides an explicit allow."</td></tr>
+          <tr><td>2</td><td>Across accounts: does the caller's identity policy allow it, and does the owner's resource policy allow it?</td><td>"The request is allowed only if both evaluations return a decision of <code>Allow</code>."</td></tr>
+          <tr><td>3</td><td>Inside one account: does either side allow it? For a trust policy or a key policy, does that policy allow the caller, or enable IAM policies that do?</td><td>"IAM role trust policies and KMS key policies are exceptions to this logic"</td></tr>
+          <tr><td>4</td><td>For a datashare: has the producer authorised this account, and has its admin associated the share?</td><td>The two-way handshake from session 3</td></tr>
+        </table>
+        <p>The engine prints the side that decided (caller, owner or both) and the statement Sid. When nothing allows a call, the deciding statement is "none", which is itself the most common answer in real life.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Trace one request yourself<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Pick a set-up and a request. Start with rung 3 and the UNLOAD: the warehouse's own policy says yes, and the walk stops at the lake bucket's policy on the owner side.</p>
+        <div class="xas-bench" data-mode="try" data-rung="trust" data-req="unload"></div>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What the engine leaves out<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Real AWS evaluation has more layers than the bench: service control policies and resource control policies from AWS Organizations, permissions boundaries, session policies. The IAM guide lists them in its evaluation steps, and notes that "AWS Organizations supports service control policies and resource control policies" that can change an outcome. None of Ironbark's requests depends on them, so the bench leaves them out and says so here.</p>
+        <p>The bench also simplifies datashare queries: real consumer users still need database-level grants on their side (session 3). It treats the account-level handshake as the gate.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>A refused assume-role leaves no trace in the target.</strong> The IAM guide's CloudTrail page states a detail that changes how you investigate: "CloudTrail does not log denied AWS STS requests in the target account for cross-account role assumptions". On the bench, the sandbox admin's refused attempt to assume the lake's evidence reader is recorded only in the sandbox account. The lake, the account being knocked on, never hears about it.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers organization-wide grants against named accounts</span>
+      <h2>The shortcut: any account in the organization</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Writing one bucket policy statement and one key policy statement per caller is tedious, and it has to be revisited every time a new account needs access. There is a well-known shortcut: let any principal in, as long as it belongs to the organization. It works. The bench's dashed button shows exactly what else it does.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two bucket policy statements on the left. The named statement, AllowWarehouseUnload, admits one role, the warehouse unload role, to write. The shortcut, AllowAnyAccountInOrg, admits any principal whose aws:PrincipalOrgID is o-ir0nbark42, to read and write. From the shortcut, six account chips fan in to the lake bucket, filled orange: management, warehouse, audit, sandbox, marketing, finance.">
+        <defs>
+          <filter id="s6bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="67" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s6bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s6bH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s6bL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s6bS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s6bA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s6bB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s6bN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s6bA" x="20" y="30">TWO WAYS TO WRITE THE OWNER SIDE</text>
+        <text class="s6bA" x="470" y="30">WHO THE SHORTCUT ADMITS</text>
+
+        <g filter="url(#s6bSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="44" width="380" height="104" rx="12" transform="rotate(-0.4 210 96)" fill="#FBF0F5"/>
+          <rect x="20" y="170" width="380" height="104" rx="12" transform="rotate(0.4 210 222)" fill="#FFFFFF"/>
+          <rect x="470" y="48" width="128" height="28" rx="8" transform="rotate(-1 534 62)" fill="#FFFFFF"/>
+          <rect x="470" y="88" width="128" height="28" rx="8" transform="rotate(1 534 102)" fill="#FFFFFF"/>
+          <rect x="470" y="128" width="128" height="28" rx="8" transform="rotate(-1 534 142)" fill="#FFFFFF"/>
+          <rect x="470" y="168" width="128" height="28" rx="8" transform="rotate(1 534 182)" fill="#FFFFFF"/>
+          <rect x="470" y="208" width="128" height="28" rx="8" transform="rotate(-1 534 222)" fill="#FFFFFF"/>
+          <rect x="470" y="248" width="128" height="28" rx="8" transform="rotate(1 534 262)" fill="#FFFFFF"/>
+          <rect x="730" y="130" width="130" height="64" rx="12" transform="rotate(1.2 795 162)" fill="#FF9900"/>
+          <path d="M404 222 L460 222" marker-end="url(#s6bAr)"/>
+          <path d="M602 62 L724 150" marker-end="url(#s6bAr)"/>
+          <path d="M602 102 L724 154" marker-end="url(#s6bAr)"/>
+          <path d="M602 142 L724 158" marker-end="url(#s6bAr)"/>
+          <path d="M602 182 L724 166" marker-end="url(#s6bAr)"/>
+          <path d="M602 222 L724 170" marker-end="url(#s6bAr)"/>
+          <path d="M602 262 L724 174" marker-end="url(#s6bAr)"/>
+        </g>
+
+        <text class="s6bH" x="36" y="72">Named: AllowWarehouseUnload</text>
+        <text class="s6bS" x="36" y="92">Principal: the warehouse unload role</text>
+        <text class="s6bS" x="36" y="110">Action: s3:PutObject on warehouse/shipments/</text>
+        <text class="s6bB" x="36" y="130">admits one role, to write</text>
+        <text class="s6bH" x="36" y="198">Shortcut: AllowAnyAccountInOrg</text>
+        <text class="s6bS" x="36" y="218">Principal: * when aws:PrincipalOrgID = o-ir0nbark42</text>
+        <text class="s6bS" x="36" y="236">Action: s3:GetObject, s3:PutObject</text>
+        <text class="s6bB" x="36" y="256">admits every account in the organization</text>
+
+        <text class="s6bL" x="482" y="67">management</text>
+        <text class="s6bL" x="482" y="107">warehouse</text>
+        <text class="s6bL" x="482" y="147">audit</text>
+        <text class="s6bL" x="482" y="187">sandbox</text>
+        <text class="s6bL" x="482" y="227">marketing</text>
+        <text class="s6bL" x="482" y="267">finance</text>
+        <text class="s6bH" x="744" y="158">lake bucket</text>
+        <text class="s6bH" x="744" y="175">and lake key</text>
+
+        <text class="s6bN" x="20" y="304">The six are what the bench counts on the owner side; each still needs its own account's yes to read.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - one statement for everybody saves edits and admits six accounts that had no reason to read raw shipments</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>What the shortcut changes on the bench<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Start from rung 6 and press the dashed "Open the bucket and key to the whole organization" button. The bucket policy and the key policy swap their named statements for one statement each that admits any principal carrying <code>aws:PrincipalOrgID</code> o-ir0nbark42. The bench prints:</p>
+        <ul>
+          <li><strong>4 of 4</strong> planned requests still arrive. Nothing the platform needed broke.</li>
+          <li><strong>2 of 3</strong> must-hold requests held. The marketing role now reads the unloaded shipment files: its own account always said yes, and now the owner does too.</li>
+          <li><strong>6</strong> other accounts the owner side admits to read and decrypt: management, warehouse, audit, sandbox, marketing and finance.</li>
+        </ul>
+        <p>Read the six carefully. The bench counts the owner side only, because that is the only side the lake team writes. Whether each of those accounts actually reads depends on its own administrators, and the IAM guide is plain that naming an account hands them that decision.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Organization-wide or named: the honest disagreement<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <table class="clean">
+          <tr><th>Organization-wide grant</th><th>Named accounts or roles</th></tr>
+          <tr><td>One statement, no edit when a new account joins</td><td>One statement per caller, edited every time a caller is added</td></tr>
+          <tr><td>An account that leaves the organization loses access automatically, because the key disappears from its requests</td><td>A named account keeps its access until someone removes it, even after it leaves</td></tr>
+          <tr><td>Admits every account in the organization, including ones that never needed the data</td><td>Admits exactly the callers named</td></tr>
+        </table>
+        <p>Both columns are real advantages, and practitioners land on both sides. AWS documents <code>aws:PrincipalOrgID</code> and its behaviour; no AWS page read for these sessions tells you which shape to choose. A common middle path, which Ironbark uses at rung 6, is to name the callers in the allows and use the organization only in a deny guard. The bench lets you compare all three.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Why the guard uses IfExists<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Rung 6's guard is a deny with the condition <code>StringNotEqualsIfExists</code> on <code>aws:PrincipalOrgID</code>. The condition operator page explains why the IfExists matters: "If you are using an "Effect": "Deny" element with a negated condition operator like StringNotEqualsIfExists, the request is still denied even if the condition key is not present." A caller from outside any organization carries no organization key at all, and the guard still stops it.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The organization key is only there for members.</strong> AWS's description of <code>aws:PrincipalOrgID</code> includes the line that makes the shortcut work at all: it "is included in the request context only if the principal is a member of an organization." An account outside Ironbark's organization never matches the shortcut's condition. That is why the shortcut's six accounts are all Ironbark's own: the exposure it creates is internal, which is easier to forget and no easier to explain to an auditor.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers reading the scorecard as evidence</span>
+      <h2>Where the evidence lands</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">An auditor's question is never "is it configured?". It is "show me who read it". The bench's last two columns answer that: for each planned request that arrived, is there a durable record of every hop, and do those records reach the audit account, where neither the warehouse team nor the lake team can edit them?</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="At rung 6, four planned requests on the left: the UNLOAD, the Glue read, the datashare query and the audit collector's read. Arrows from three of them land in the organization trail bucket in the audit account 777788889999. The datashare query's arrow lands instead in the lake account's Redshift user activity log, filled orange.">
+        <defs>
+          <filter id="s6cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="71" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="s6cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#B2577D" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="s6cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s6cH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s6cS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s6cA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s6cN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s6cA" x="20" y="30">PLANNED REQUESTS AT RUNG 6</text>
+        <text class="s6cA" x="560" y="30">WHERE THE DURABLE RECORD LIVES</text>
+
+        <g filter="url(#s6cSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="46" width="250" height="48" rx="10" transform="rotate(-0.6 145 70)" fill="#FFFFFF"/>
+          <rect x="20" y="108" width="250" height="48" rx="10" transform="rotate(0.6 145 132)" fill="#FFFFFF"/>
+          <rect x="20" y="170" width="250" height="48" rx="10" transform="rotate(-0.6 145 194)" fill="#FFFFFF"/>
+          <rect x="20" y="232" width="250" height="48" rx="10" transform="rotate(0.6 145 256)" fill="#FFFFFF"/>
+          <rect x="560" y="46" width="300" height="150" rx="14" transform="rotate(0.3 710 121)" fill="url(#s6cHc)"/>
+          <rect x="560" y="222" width="300" height="58" rx="12" transform="rotate(-0.4 710 251)" fill="#FF9900"/>
+          <path d="M274 70 L554 100" marker-end="url(#s6cAr)"/>
+          <path d="M274 132 L554 124" marker-end="url(#s6cAr)"/>
+          <path d="M274 256 L554 160" marker-end="url(#s6cAr)"/>
+          <path d="M274 194 L554 246" marker-end="url(#s6cAr)"/>
+        </g>
+
+        <text class="s6cH" x="34" y="67">Nightly UNLOAD</text>
+        <text class="s6cS" x="34" y="83">PutObject + GenerateDataKey</text>
+        <text class="s6cH" x="34" y="129">Lake Glue read</text>
+        <text class="s6cS" x="34" y="145">GetObject + Decrypt, same account</text>
+        <text class="s6cH" x="34" y="191">Datashare query</text>
+        <text class="s6cS" x="34" y="207">live, no copy, no API call</text>
+        <text class="s6cH" x="34" y="253">Audit collector's read</text>
+        <text class="s6cS" x="34" y="269">AssumeRole + GetObject + Decrypt</text>
+
+        <rect x="580" y="96" width="260" height="50" rx="8" fill="#FFFFFF"/>
+        <text class="s6cH" x="592" y="116">Organization trail bucket</text>
+        <text class="s6cS" x="592" y="134">audit account 777788889999</text>
+        <text class="s6cH" x="576" y="246">Lake account 444455556666</text>
+        <text class="s6cH" x="576" y="264">Redshift user activity log</text>
+
+        <text class="s6cN" x="20" y="306">Three of four arrivals have their records in the audit account. The fourth is complete, but kept in the lake.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - "every hop recorded" and "recorded where the auditor can trust it" are different columns for a reason</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Why rungs 1 to 5 record almost nothing<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Up to rung 5 Ironbark runs one trail per working account, logging management events only, which is the default: "By default, trails and event data stores log management events and don't include data or Insights events." The S3 reads and writes are data events, so the UNLOAD's file write, the Glue read and the auditor's read leave no durable record at all. Redshift audit logging is also off, which is its default too: "Audit logging is not turned on by default in Amazon Redshift."</p>
+        <p>So the bench's "durable record of every hop" column reads 0 at every rung from 1 to 5, even when every planned request arrives. Rung 6 adds one organization trail with S3 data events and turns on Redshift user activity logging, and the column jumps to 4 of 4.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The 3 of 4, and the outside account's silence<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>At rung 6 three arrivals have their records in the audit account. The datashare query is the exception: a query is SQL, not an API call, and its record is the lake account's Redshift user activity log, which AWS describes as logging "each query before it's run on the database". Ironbark's evidence pack therefore has to pull from two places, and the bench prints 3 of 4 so nobody forgets the second.</p>
+        <p>The wrong-id break is worse. Account 999988887777 queries the share on its own compute, in its own account, and no Ironbark trail or log records a single one of its queries. The only Ironbark evidence is the authorisation itself, in the warehouse account.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What the evidence column models<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The CloudTrail column follows documented rules: an assume-role across accounts "is logged in the calling account and the account where the AWS STS operation is performed"; cross-account KMS calls "are logged in both the caller account and the KMS key owner account", and refused ones only in the caller's; for S3 data events "both API callers and resource owners can receive events." Two things are modelled and labelled on the widget: refused S3 calls are shown recorded for both sides, and a datashare query appears only in the consumer's Redshift log.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>Two copies of one event, on purpose.</strong> When the warehouse writes into the lake's bucket and both accounts log S3 data events, CloudTrail's documentation is explicit about the cost: "CloudTrail charges for two copies of the data event." That is the price of each side holding its own record, and it is the reason an evidence design is a budget line as well as a control.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Climb the ladder, then break it</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">The bench below holds the whole Constructed Ironbark Freight configuration: seven accounts in the organization, one outside, four planned requests and three that must be held. You will climb six rungs, read the side that decided at each one, then take the shortcut and type the wrong account id. Every number below is one the bench prints when you press the same button.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six rungs rising left to right: 1 one account, 0 of 3 held; 2 split, 1 of 4 arrive; 3 plus trust, 2 of 4 arrive; 4 plus bucket and key, 3 of 4 arrive; 5 plus datashare, 4 of 4 arrive; 6 plus guard and trail, every hop recorded. Two dashed boxes branch from rung 6: the shortcut, 2 of 3 held; the wrong id, an outside account gets in.">
+        <defs>
+          <filter id="s6dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="73" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s6dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s6dH { font: 800 11px Inter, sans-serif; fill: #2A1620; }
+          .s6dS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s6dA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s6dN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s6dA" x="20" y="28">SIX RUNGS, EACH ONE EDIT</text>
+        <text class="s6dA" x="746" y="28">TWO EDITS</text>
+
+        <g filter="url(#s6dSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="206" width="114" height="50" rx="10" transform="rotate(-1 77 231)" fill="#FFFFFF"/>
+          <rect x="138" y="176" width="114" height="50" rx="10" transform="rotate(1 195 201)" fill="#FBF0F5"/>
+          <rect x="256" y="146" width="114" height="50" rx="10" transform="rotate(-1 313 171)" fill="#FBF0F5"/>
+          <rect x="374" y="116" width="114" height="50" rx="10" transform="rotate(1 431 141)" fill="#FBF0F5"/>
+          <rect x="492" y="86" width="114" height="50" rx="10" transform="rotate(-1 549 111)" fill="#FBF0F5"/>
+          <rect x="610" y="56" width="114" height="50" rx="10" transform="rotate(1 667 81)" fill="#FBF0F5"/>
+          <rect x="746" y="44" width="122" height="50" rx="10" stroke-dasharray="6 5" transform="rotate(-1 807 69)" fill="#FFFFFF"/>
+          <rect x="746" y="124" width="122" height="50" rx="10" stroke-dasharray="6 5" transform="rotate(1 807 149)" fill="#FF9900"/>
+          <path d="M728 74 L740 70" marker-end="url(#s6dAr)"/>
+          <path d="M700 110 L748 120" marker-end="url(#s6dAr)"/>
+        </g>
+
+        <text class="s6dH" x="30" y="227">1 · one account</text>
+        <text class="s6dS" x="30" y="244">0 of 3 held</text>
+        <text class="s6dH" x="148" y="197">2 · split</text>
+        <text class="s6dS" x="148" y="214">1 of 4 arrive</text>
+        <text class="s6dH" x="266" y="167">3 · + trust</text>
+        <text class="s6dS" x="266" y="184">2 of 4 arrive</text>
+        <text class="s6dH" x="384" y="137">4 · + bucket, key</text>
+        <text class="s6dS" x="384" y="154">3 of 4 arrive</text>
+        <text class="s6dH" x="502" y="107">5 · + datashare</text>
+        <text class="s6dS" x="502" y="124">4 of 4 arrive</text>
+        <text class="s6dH" x="620" y="77">6 · + guard, trail</text>
+        <text class="s6dS" x="620" y="94">every hop recorded</text>
+        <text class="s6dH" x="756" y="65">the shortcut</text>
+        <text class="s6dS" x="756" y="82">2 of 3 held</text>
+        <text class="s6dH" x="756" y="145">the wrong id</text>
+        <text class="s6dH" x="756" y="162">outside gets in</text>
+
+        <text class="s6dN" x="20" y="284">Rungs 2 to 6 never let a must-hold request in. Rung 1 and the two edits are where the held count drops.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the ladder climbs one edit at a time; both traps start from the top rung</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Rung 1: everything in one account.</strong> The bench opens here. Read the headline: <strong>4 of 4</strong> planned requests arrive and <strong>0 of 3</strong> must-hold requests are held. Click row 5, the marketing read, and walk its path: inside one account a single allow on either side is enough, and the marketing role's broad policy is that allow.</p>
+      </div>
+      <div class="step">
+        <p><strong>Rung 2: split the accounts, grant nothing.</strong> <strong>1 of 4</strong> planned requests arrive: the lake's own Glue read, which never crosses a line. Every must-hold request is now held, 3 of 3. Click the UNLOAD row: blocked on both sides, because neither the warehouse's identity policy nor the lake's bucket policy says yes.</p>
+      </div>
+      <div class="step">
+        <p><strong>Rung 3: write the caller side and the trust policy.</strong> <strong>2 of 4</strong>. The audit collector can now assume the lake's evidence reader and read the manifest. The UNLOAD moves from "both sides" to the <strong>owner side</strong>: its own account says yes, and the bucket policy names nobody from 111122223333.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · what to read in the UNLOAD row</span>Deciding side       owner side (hop 1 of 2)
+Deciding statement  none: nothing allows it
+Path                s3:PutObject ... Caller side said yes (UnloadToLakeBucket), owner side did not</div>
+      </div>
+      <div class="step">
+        <p><strong>Rung 4: write the owner side for the UNLOAD.</strong> <strong>3 of 4</strong>, and the copy count goes from 0 to <strong>1</strong>: the shipments data now exists as files in a second account. Open the UNLOAD row and read the four statements that let it through, two per hop.</p>
+      </div>
+      <div class="step">
+        <p><strong>Rung 5: authorise and associate the datashare.</strong> <strong>4 of 4</strong>, and the copy count stays at 1. The lake's analysts query the warehouse live. Now look at the evidence pills: <strong>0 of 4</strong> arrivals have a durable record of every hop.</p>
+      </div>
+      <div class="step">
+        <p><strong>Rung 6: add the organization guard and the organization trail.</strong> Verdicts unchanged: 4 of 4 arrive, 3 of 3 held. Evidence: <strong>4 of 4</strong> with a record of every hop, <strong>3 of 4</strong> with records in the audit account. Open the datashare query row to see why it is the one that stays in the lake.</p>
+      </div>
+      <div class="step">
+        <p><strong>Take the shortcut.</strong> Press the dashed "Open the bucket and key to the whole organization". Still 4 of 4 arrive; held drops to <strong>2 of 3</strong>, and the alert lists <strong>6</strong> other accounts the owner side now admits to read.</p>
+      </div>
+      <div class="step">
+        <p><strong>Type the wrong account id.</strong> Press the dashed "Authorise the datashare to a mistyped account". Planned requests drop to <strong>3 of 4</strong> (the lake's query stops: the share is no longer authorised to 444455556666), a new eighth row appears, and the alert names <strong>999988887777</strong>, an account outside the organization, as able to associate the share and query it live. Held reads <strong>3 of 4</strong>.</p>
+      </div>
+      <div class="step">
+        <p><strong>Read the scorecard.</strong> Press "Scorecard" and copy the table into your notes. Then write one sentence: which set-up would you defend to an auditor, and which column would you point at first?</p>
+      </div>
+    </div>
+
+    <div class="xas-bench" data-mode="full"></div>
+
+    <div class="callout tip">
+      <p><strong>Neither trap broke anything the platform needed.</strong> The shortcut kept every planned request working; the wrong id broke one query that someone would notice by morning. What they changed is who else could reach the data, which no dashboard of failed jobs will ever show. That is why the held count and the outside count sit in the headline beside the arrivals.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>After the last session</h2>
+      <span class="tag exercise">45 min</span>
+    </div>
+    <ol>
+      <li><strong>Pick one real cross-account flow.</strong> Write its hops as the bench does: each call, the caller-side statement and the owner-side statement that allow it.</li>
+      <li><strong>Find the widest owner-side statement.</strong> In one bucket or key policy you can read, find the statement that admits the most principals. Count the accounts it admits.</li>
+      <li><strong>Check one authorisation list.</strong> Ask whoever runs your datashares, or any share-by-account-id feature, to read out the consumer account ids and confirm each belongs to your organization.</li>
+      <li><strong>Draft your evidence pack.</strong> For the flow in item 1, write where the record of each hop lives, and whether the people it audits can edit it.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and session 6 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · At rung 3 the UNLOAD is blocked. Which side decided, and why?</p>
+      <button class="qopt" type="button">A · The caller side: the warehouse role has no permission</button>
+      <button class="qopt" type="button">B · The owner side: the warehouse said yes, but no bucket policy statement in the lake names the unload role</button>
+      <button class="qopt" type="button">C · Both sides, because of the organization guard</button>
+      <button class="qopt" type="button">D · Neither: UNLOAD cannot cross accounts</button>
+      <p class="qwhy">Rung 3 writes the caller side. The owner side arrives at rung 4, with the bucket policy and key policy statements.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">2 · The organization-wide shortcut keeps 4 of 4 planned requests working. What does the bench say it costs?</p>
+      <button class="qopt" type="button">A · Nothing: every request still works</button>
+      <button class="qopt" type="button">B · One extra copy of the data</button>
+      <button class="qopt" type="button">C · The marketing read gets in and six other accounts are admitted on the owner side</button>
+      <button class="qopt" type="button">D · An account outside the organization gets in</button>
+      <p class="qwhy">The shortcut admits any principal with Ironbark's organization id. Outside accounts never match it; Ironbark's own six other accounts all do.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · At rung 6, why do only 3 of 4 arrivals have their records in the audit account?</p>
+      <button class="qopt" type="button">A · The datashare query is SQL, not an API call; its record is the lake account's Redshift user activity log</button>
+      <button class="qopt" type="button">B · The organization trail skips the lake account</button>
+      <button class="qopt" type="button">C · The Glue read is not logged because it stays in one account</button>
+      <button class="qopt" type="button">D · KMS calls are never logged</button>
+      <p class="qwhy">The organization trail carries the API calls. A query against a datashare is recorded by the consumer's Redshift audit log, which stays in the lake account.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, policy evaluation and cross-account evaluation</span><span class="note">Deny first; both evaluations must allow; trust and key policy exceptions; Organizations policies named; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, global condition keys and condition operators</span><span class="note">aws:PrincipalOrgID and when it is present; StringNotEqualsIfExists on a deny with a missing key; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, logging IAM and STS calls with CloudTrail</span><span class="note">Cross-account AssumeRole logged in both accounts; denied requests not logged in the target; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AWS KMS Developer Guide, logging and cross-account use</span><span class="note">Cross-account KMS calls logged in both accounts, refused ones only in the caller's; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AWS CloudTrail User Guide, management and data events</span><span class="note">Management events by default, data events off by default, both caller and owner can receive S3 data events, two copies charged; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon Redshift Management Guide, database audit logging</span><span class="note">Off by default; the user activity log records each query; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Evidence column</span><span class="note">Modelled from the documented rules and labelled on the widget: refused S3 calls shown for both sides; datashare queries only in the consumer's Redshift log</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Organization-wide grants or named accounts</span><span class="note">No AWS page ranks them; both sides taught with what the bench measures</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Ironbark Freight</span><span class="note">Constructed example; its accounts, roles, policies, datashare and requests are invented for teaching</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Session 6 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>The walk</b><span>Each hop: deny on either side ends it; across accounts both sides must allow; the first refusal stops the walk.</span></div>
+      <div class="cheat-item"><b>Read the deciding side</b><span>Owner side refused: ask the resource's team. Caller side refused: ask your own account. Both: nobody has written anything yet.</span></div>
+      <div class="cheat-item"><b>Copy count</b><span>An UNLOAD adds a copy in another account; a datashare adds an access path and no copy.</span></div>
+      <div class="cheat-item"><b>The shortcut</b><span>Organization-wide grants keep every planned request working and admit every account in the organization.</span></div>
+      <div class="cheat-item"><b>The wrong id</b><span>A datashare authorisation takes any account id. Check every consumer id against your organization.</span></div>
+      <div class="cheat-item"><b>Evidence</b><span>Turn on data events and Redshift audit logs, and know which records stay outside the audit account.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>That is the last session. Elsewhere in the series, fine-grained table permissions, the deploy path and the data app build on the same accounts. Go back to the <a href="../index.html">course home</a> for your passport and the knowledge map.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Session 6 of 6 · learn-cross-account-data-sharing-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="05-the-audit-trail-that-proves-it.html">← Prev: The audit trail that proves it</a> &nbsp;·&nbsp; <a href="../index.html">Course home</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/xas-sample.js?v=2"></script>
+<script src="../assets/xas-live.js?v=3"></script>
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Session 3 of 6. What a Redshift datashare is, the two-way handshake that opens it across accounts, and the encryption, node type and cost rules that bite.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Redshift data shares - learn cross-account data sharing with phoebe">
+<meta property="og:description" content="Session 3 of 6. Live data, no copy, four people in two accounts, and the step everyone forgets.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/courses/03-redshift-data-shares.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Redshift data shares - learn cross-account data sharing with phoebe">
+<meta name="twitter:description" content="Session 3 of 6. The datashare, the two-way handshake, and the rules that bite.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Session 3 · Redshift data shares - learn cross-account data sharing with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=2">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-cross-account-data-sharing-with-phoebe</a> / Session 3 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Cross-Account Data Sharing with Phoebe · Session 3 of 6</div>
+    <h1>Redshift <span class="accent">data shares</span></h1>
+    <p class="sub">The lake team wants the warehouse's shipment tables, today, without waiting for a nightly file. Redshift has an answer that copies nothing: a datashare, a live window from one account's warehouse into another account's queries. Tonight we open that window the way AWS requires across accounts, with four people in two accounts each doing one step, and we read the rules that quietly refuse a query even after every step is done.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Stretch</span>
+      <span class="chip audience">Data leaders and analysts who know the lake layers and have met IAM roles</span>
+      <span class="chip audience">Browser only, no AWS account needed</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Producer and consumer, the handshake, the rules</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: run Ironbark's handshake</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Session 2 put the both-sides rule into policies: an identity policy on the caller side, a resource policy on the owner side. A Redshift datashare follows the same rule with different paperwork. There is no bucket policy to write; instead the producer (the warehouse that owns the data) names the consumer (the warehouse that will query it), the producer's account confirms, and the consumer's account accepts. We keep the Constructed Ironbark Freight example: the warehouse account 111122223333 holds the shipment tables, and the lake account 444455556666 wants to query them. The SQL and CLI follow the AWS documentation read on 2026-11-30; nothing here runs against AWS.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = do it yourself, in the page</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A one-sentence definition of a datashare, the five statements that open one across accounts in the right order with the status after each, the four rules that can still refuse a query (two encryption checks, the node type, public access), and a clear answer to who pays when the lake queries the warehouse.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers what a datashare is and what a consumer can do</span>
+      <h2>Producer, consumer, datashare</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A datashare is not a copy and not a file. AWS defines it in one line: "A datashare is a logical container of database objects, permissions, and consumers." The producer puts tables in it, says what may be done with them, and names who may look. The consumer then queries the producer's tables where they already sit.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left panel, the warehouse account 111122223333, producer side: an orange datashare container named shipments_share, holding objects, permissions and consumers, sits on top of the producer namespace that holds public.shipments, the only copy, with storage billed there. Right panel, the lake account 444455556666, consumer side: a consumer namespace with database shipments_db and role lake_analyst sends a live SELECT arrow across the account line into the datashare. Below it, an empty dashed box: lake storage, no copy lands here.">
+        <defs>
+          <filter id="s3aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="53" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s3aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s3aH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s3aL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s3aS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s3aA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s3aB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s3aN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s3aA" x="30" y="28">PRODUCER · WAREHOUSE 111122223333</text>
+        <text class="s3aA" x="490" y="28">CONSUMER · LAKE 444455556666</text>
+
+        <g filter="url(#s3aSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="40" width="400" height="232" rx="14" transform="rotate(-0.2 220 156)" fill="#FFFFFF"/>
+          <rect x="480" y="40" width="380" height="232" rx="14" transform="rotate(0.2 670 156)" fill="#FFFFFF"/>
+          <rect x="60" y="60" width="320" height="70" rx="10" transform="rotate(-0.6 220 95)" fill="#FF9900"/>
+          <rect x="60" y="160" width="320" height="90" rx="10" transform="rotate(0.5 220 205)" fill="#FBF0F5"/>
+          <path d="M220 134 L220 156" stroke-dasharray="4 4"/>
+          <rect x="540" y="100" width="280" height="80" rx="10" transform="rotate(0.8 680 140)" fill="#FBF0F5"/>
+          <rect x="540" y="204" width="280" height="48" rx="10" stroke-dasharray="7 6" transform="rotate(-0.6 680 228)" fill="#FFFFFF"/>
+          <path d="M536 132 L390 100" marker-end="url(#s3aAr)"/>
+        </g>
+
+        <text class="s3aH" x="76" y="90">datashare shipments_share</text>
+        <text class="s3aH" x="76" y="110">objects · permissions · consumers</text>
+        <text class="s3aH" x="76" y="186">producer namespace</text>
+        <text class="s3aS" x="76" y="204">public.shipments: the only copy</text>
+        <text class="s3aS" x="76" y="222">storage is billed here</text>
+        <text class="s3aH" x="556" y="128">consumer namespace</text>
+        <text class="s3aS" x="556" y="146">shipments_db · role lake_analyst</text>
+        <text class="s3aS" x="556" y="164">compute is billed here</text>
+        <text class="s3aB" x="556" y="233">lake storage: no copy lands here</text>
+        <text class="s3aB" x="496" y="78">SELECT, live</text>
+
+        <text class="s3aN" x="20" y="298">One copy, in the warehouse. The lake queries it live through the datashare; no rows move.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the datashare is a doorway onto the producer's tables, so the data never leaves the warehouse account (Constructed Ironbark Freight example)</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Live data, no copy<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The promise is in the overview: "With data sharing, you can share live data, without having to create a copy or move it." When the warehouse loads this morning's parcels, the lake sees them on its next query, because there is nothing to refresh. AWS adds that readers see a consistent picture: "Amazon Redshift provides transactional consistency on all producer and consumer clusters and shares up-to-date and consistent views of the data with all consumers."</p>
+        <p>Two structural rules frame what goes in. Each datashare belongs to one database: "Amazon Redshift associates each datashare with a single Amazon Redshift database." And the consumer can be another warehouse in the same account or in another one: "Consumers are Amazon Redshift provisioned clusters or Amazon Redshift Serverless namespaces in your account and other AWS accounts." A namespace is Redshift's name for the database half of a warehouse, the part that holds users, schemas and tables.</p>
+        <p>Choosing between Redshift and Athena for the lake side is a separate question, covered in <a href="https://phoebefu6.github.io/learn-aws-with-phoebe/courses/b6-redshift-or-athena.html">learn-aws, Redshift or Athena</a>.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>What the consumer can and cannot do<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <table class="clean">
+          <tr><th>The consumer...</th><th>What the docs say</th></tr>
+          <tr><td><strong>Reads with SELECT only</strong></td><td>In the classic read flow: "You can only use SELECT statements on shared objects."</td></tr>
+          <tr><td><strong>Cannot pass it on</strong></td><td>"You can't create a datashare on top of database objects created from an existing datashare." It can copy rows into a local table of its own and share that, but then it owns a copy.</td></tr>
+          <tr><td><strong>Cannot change the share</strong></td><td>"Consumers also can't modify or drop an existing datashare."</td></tr>
+          <tr><td><strong>Cannot add its own masking</strong></td><td>"You can't attach or remove security policies such as column-level (CLS), row-level (RLS) and dynamic data masking (DDM) to datashare objects."</td></tr>
+          <tr><td><strong>Sees only the shared part</strong></td><td>"The users on the consumer side can see only the subset of objects that are made available through the datashare."</td></tr>
+        </table>
+        <p>The masking row matters for governance: if Ironbark's lake must not see customer names, the producer has to leave that column out of what it shares. The consumer cannot fix it afterwards.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Contested: writes, and stored procedures<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>Writes.</strong> Datashares were read-only for years, and much guidance still says so. The current overview says otherwise: "You can share database objects for both reads and writes across different Amazon Redshift clusters", and goes on to include sharing from one account to another. The considerations page makes writes opt-in: "Objects in datashares are only write-enabled when a producer specifically grants write privileges like INSERT or CREATE on objects to the datashare." Yet the cross-account page still opens: "You can share data for read purposes across AWS accounts." The AWS pages do not agree, so we do not pick a side. Everything tonight is the read flow, and anyone planning cross-account writes should re-read all three pages first.</p>
+        <p><strong>Stored procedures.</strong> The overview lists stored procedures among the things a datashare can hold. The reads-and-writes considerations page says: "Amazon Redshift doesn't support sharing stored procedures through datashares." Two AWS pages, two answers; treat it as open until AWS settles it.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The consumer cannot become a second producer.</strong> A lake team that receives a datashare is often asked to pass it on to the marketing account. The documentation closes that door: "You can't create a datashare on top of database objects created from an existing datashare." The workaround, copying into a local table and sharing that, quietly turns a no-copy design into a copy the lake now has to govern and keep fresh. In Ironbark's case (constructed), the right answer is for marketing to ask the warehouse, which owns the data and the decision.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the producer and consumer steps</span>
+      <h2>The two-way handshake across accounts</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Inside one account, a datashare needs one person: the producer's database admin grants it to a namespace and the consumer can use it. Across accounts, AWS adds two more yeses: "The difference is that there is a two-way handshake required in sharing data across AWS accounts." The producer's account must authorise, and the consumer's account must associate. That makes four roles, often four different people.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four horizontal swimlanes, time runs left to right. Lane one, producer database admin in the warehouse: step 1 create the share and add the table, step 2 grant usage to 444455556666. Lane two, producer account admin in the warehouse: step 3 authorise, the consumer id, filled orange. Lane three, consumer account admin in the lake: step 4 associate the entire account. Lane four, consumer database admin in the lake: step 5 create database from datashare. Under the steps, the producer status after each: no consumers yet, pending authorization, authorized, active, active. The consumer sees available, action required, after step 3.">
+        <defs>
+          <filter id="s3bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="61" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s3bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s3bH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s3bL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s3bS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s3bA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s3bB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s3bN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s3bA" x="30" y="30">WHO</text>
+        <text class="s3bA" x="190" y="30">TIME RUNS LEFT TO RIGHT</text>
+
+        <g filter="url(#s3bSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="44" width="840" height="56" rx="10" transform="rotate(0.1 440 72)" fill="#FFFFFF"/>
+          <rect x="20" y="104" width="840" height="56" rx="10" transform="rotate(-0.1 440 132)" fill="#FBF0F5"/>
+          <rect x="20" y="164" width="840" height="56" rx="10" transform="rotate(0.1 440 192)" fill="#FFFFFF"/>
+          <rect x="20" y="224" width="840" height="56" rx="10" transform="rotate(-0.1 440 252)" fill="#FBF0F5"/>
+          <rect x="190" y="50" width="116" height="44" rx="8" transform="rotate(-1 248 72)" fill="#FBF0F5"/>
+          <rect x="326" y="50" width="116" height="44" rx="8" transform="rotate(0.8 384 72)" fill="#FBF0F5"/>
+          <rect x="462" y="110" width="116" height="44" rx="8" transform="rotate(-0.8 520 132)" fill="#FF9900"/>
+          <rect x="598" y="170" width="116" height="44" rx="8" transform="rotate(1 656 192)" fill="#FBF0F5"/>
+          <rect x="734" y="230" width="116" height="44" rx="8" transform="rotate(-0.9 792 252)" fill="#FFFFFF"/>
+          <path d="M308 72 L322 72" marker-end="url(#s3bAr)"/>
+          <path d="M442 82 L458 124" marker-end="url(#s3bAr)"/>
+          <path d="M578 142 L594 184" marker-end="url(#s3bAr)"/>
+          <path d="M714 202 L730 244" marker-end="url(#s3bAr)"/>
+        </g>
+
+        <text class="s3bL" x="30" y="68">Producer DB admin</text>
+        <text class="s3bS" x="30" y="85">warehouse</text>
+        <text class="s3bL" x="30" y="128">Producer account admin</text>
+        <text class="s3bS" x="30" y="145">warehouse</text>
+        <text class="s3bL" x="30" y="188">Consumer account admin</text>
+        <text class="s3bS" x="30" y="205">lake</text>
+        <text class="s3bL" x="30" y="248">Consumer DB admin</text>
+        <text class="s3bS" x="30" y="265">lake</text>
+
+        <text class="s3bH" x="200" y="69">1 · create</text>
+        <text class="s3bS" x="200" y="85">share + table</text>
+        <text class="s3bH" x="336" y="69">2 · grant</text>
+        <text class="s3bS" x="336" y="85">to 444455556666</text>
+        <text class="s3bH" x="472" y="129">3 · authorize</text>
+        <text class="s3bL" x="472" y="145">consumer id</text>
+        <text class="s3bH" x="608" y="189">4 · associate</text>
+        <text class="s3bS" x="608" y="205">entire account</text>
+        <text class="s3bH" x="744" y="249">5 · database</text>
+        <text class="s3bS" x="744" y="265">FROM DATASHARE</text>
+
+        <text class="s3bA" x="30" y="306">PRODUCER STATUS</text>
+        <text class="s3bB" x="200" y="306">No consumers</text>
+        <text class="s3bB" x="200" y="320">yet</text>
+        <text class="s3bB" x="336" y="306">Pending</text>
+        <text class="s3bB" x="336" y="320">authorization</text>
+        <text class="s3bB" x="472" y="306">Authorized</text>
+        <text class="s3bB" x="608" y="306">Active</text>
+        <text class="s3bB" x="744" y="306">Active</text>
+        <text class="s3bA" x="30" y="350">CONSUMER SEES</text>
+        <text class="s3bS" x="472" y="350">Available</text>
+        <text class="s3bS" x="472" y="364">(Action required)</text>
+
+        <text class="s3bN" x="20" y="390">Four people, two accounts. Only the producer account admin can do step 3, and it names the consumer.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - five steps, four roles; the status under each step tells you whose turn it is (Constructed Ironbark Freight example)</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The five statements, in order<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The syntax is AWS's; the names are Ironbark's (constructed). The ARN (Amazon Resource Name, the datashare's full address) and the namespace id are placeholders, and nothing here is run.</p>
+        <table class="clean">
+          <tr><th>Who</th><th>What they run</th></tr>
+          <tr><td><strong>1 · Producer database admin</strong> (warehouse)</td><td><code>CREATE DATASHARE shipments_share;</code> then <code>ALTER DATASHARE shipments_share ADD SCHEMA public;</code> and <code>ALTER DATASHARE shipments_share ADD TABLE public.shipments;</code></td></tr>
+          <tr><td><strong>2 · Producer database admin</strong> (warehouse)</td><td><code>GRANT USAGE ON DATASHARE shipments_share TO ACCOUNT '444455556666';</code></td></tr>
+          <tr><td><strong>3 · Producer account admin</strong> (warehouse)</td><td><code>aws redshift authorize-data-share --data-share-arn &lt;ARN&gt; --consumer-identifier 444455556666</code></td></tr>
+          <tr><td><strong>4 · Consumer account admin</strong> (lake)</td><td><code>aws redshift associate-data-share-consumer --data-share-arn &lt;ARN&gt; --associate-entire-account</code>, or name one namespace with <code>--consumer-arn</code> instead</td></tr>
+          <tr><td><strong>5 · Consumer database admin</strong> (lake)</td><td><code>CREATE DATABASE shipments_db FROM DATASHARE shipments_share OF ACCOUNT '111122223333' NAMESPACE '&lt;producer namespace id&gt;';</code> then <code>GRANT USAGE ON DATABASE shipments_db TO ROLE lake_analyst;</code></td></tr>
+        </table>
+        <p>Steps 1, 2 and 5 are SQL inside the warehouses. Steps 3 and 4 are AWS API calls made by account administrators, which is why they are separate people in most teams. The rule behind the order: "The content of datashares is available only when the producer administrator has authorized the datashares and the consumer administrator has accepted and associated the datashares."</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Reading the status words<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The console shows a status on each side, and it tells you whose turn it is.</p>
+        <table class="clean">
+          <tr><th>Side</th><th>Status</th><th>Meaning</th></tr>
+          <tr><td>Producer</td><td><strong>Pending authorization</strong></td><td>"After granting usage to the AWS account, the datashare status is <code>pending_authorization</code>." The producer account admin's turn.</td></tr>
+          <tr><td>Producer</td><td><strong>Authorized</strong></td><td>Step 3 is done; the consumer account's turn.</td></tr>
+          <tr><td>Producer</td><td><strong>Active</strong></td><td>"When there is at least one association with a data consumer for the datashare, the datashare status changes from <strong>Authorized</strong> to <strong>Active</strong>."</td></tr>
+          <tr><td>Consumer</td><td><strong>Available (Action required)</strong></td><td>The share has been offered and is waiting for the consumer account admin to associate or decline.</td></tr>
+          <tr><td>Consumer</td><td><strong>Declined</strong></td><td>The consumer account admin said no.</td></tr>
+        </table>
+        <p>The API uses its own enum values for the same states: <code>ACTIVE</code>, <code>PENDING_AUTHORIZATION</code>, <code>AUTHORIZED</code>, <code>DEAUTHORIZED</code>, <code>REJECTED</code>, <code>AVAILABLE</code>. One small wrinkle: the status page words Pending authorization from the moment a datashare is created, while the producer admin page ties it to the GRANT. The widget follows the GRANT wording and labels the state before any consumer is named "No consumers yet", its own phrase rather than a console one.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Six details that change the outcome<span class="mini">4 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <ul>
+          <li><strong>The producer shares with an account, not a warehouse.</strong> "When sharing data with AWS accounts, producer administrators share with the AWS account as an entity." The consumer account admin decides which namespaces get it.</li>
+          <li><strong>Whole-account association reaches the future.</strong> With <code>--associate-entire-account</code>, "All namespaces in the account get access to the data, including any namespaces created after the association." Name one namespace with <code>--consumer-arn</code> if that is not what you want.</li>
+          <li><strong>One consumer per GRANT.</strong> "You can only grant permissions to one data consumer in a GRANT statement." Three consumer accounts means three statements, and three authorisations.</li>
+          <li><strong>ADD ALL TABLES is a snapshot of today.</strong> <code>ALTER DATASHARE ... ADD ALL TABLES in schema public</code> carries the documented comment "(does not include future table)". A table created next month is not shared until someone adds it.</li>
+          <li><strong>WITH PERMISSIONS means USAGE is not enough.</strong> If the consumer creates its database <code>WITH PERMISSIONS</code>, a user with only USAGE "can't access any objects in a database created with WITH PERMISSIONS until they're granted additional object-level permissions".</li>
+          <li><strong>Same-account namespaces skip step 3.</strong> "If you are adding a namespace as a data consumer, you don't have to perform authorization." The extra yes exists only because the share crosses an account line.</li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The table that was never shared (constructed).</strong> Ironbark's warehouse team shared the public schema with <code>ADD ALL TABLES</code> in March. In June they created <code>public.returns</code>, and the lake analysts reported it missing for a week before anyone looked at the datashare. Nothing was broken: the AWS reference says plainly that ADD ALL TABLES "(does not include future table)". The fix was one <code>ALTER DATASHARE ... ADD TABLE</code> line and a checklist item for every new table.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers encryption, node types, access and cost</span>
+      <h2>The rules that bite</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">All five steps can succeed and the lake's query can still fail. A handful of documented conditions sit between the producer and the consumer like a gate, and some of them are only checked when someone runs a query. Then there is the question finance will ask first: who pays for a query that runs on one account's data from another account's warehouse?</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 344" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="On the left the producer, warehouse 111122223333, provisioned RA3 and encrypted. On the right the consumer, lake 444455556666, Serverless and encrypted. Between them an orange gate with four checks: producer cluster encrypted, consumer encrypted with any key, node type RG or RA3 or Serverless, publicly accessible consumer allowed. A failed check means the query is rejected at runtime. Below, a who pays box sends one arrow to the producer labelled storage and one to the consumer labelled compute and transfer.">
+        <defs>
+          <filter id="s3cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="67" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s3cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s3cH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s3cL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s3cS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s3cA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s3cB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s3cN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s3cA" x="30" y="34">PRODUCER</text>
+        <text class="s3cA" x="280" y="34">THE GATE, FOR A CROSS-ACCOUNT SHARE</text>
+        <text class="s3cA" x="670" y="34">CONSUMER</text>
+
+        <g filter="url(#s3cSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="60" width="200" height="120" rx="12" transform="rotate(-0.8 120 120)" fill="#FBF0F5"/>
+          <rect x="660" y="60" width="200" height="120" rx="12" transform="rotate(0.8 760 120)" fill="#FBF0F5"/>
+          <rect x="270" y="46" width="340" height="170" rx="12" transform="rotate(0.3 440 131)" fill="#FF9900"/>
+          <rect x="290" y="88" width="14" height="14" rx="2" fill="#FFFFFF"/>
+          <rect x="290" y="116" width="14" height="14" rx="2" fill="#FFFFFF"/>
+          <rect x="290" y="144" width="14" height="14" rx="2" fill="#FFFFFF"/>
+          <rect x="290" y="172" width="14" height="14" rx="2" fill="#FFFFFF"/>
+          <path d="M224 120 L264 120" marker-end="url(#s3cAr)"/>
+          <path d="M614 120 L654 120" marker-end="url(#s3cAr)"/>
+          <rect x="320" y="262" width="240" height="38" rx="10" transform="rotate(-0.4 440 281)" fill="#FFFFFF"/>
+          <path d="M318 280 L120 280 L120 188" marker-end="url(#s3cAr)"/>
+          <path d="M562 280 L760 280 L760 188" marker-end="url(#s3cAr)"/>
+        </g>
+
+        <text class="s3cH" x="34" y="92">producer</text>
+        <text class="s3cS" x="34" y="110">warehouse 111122223333</text>
+        <text class="s3cS" x="34" y="128">provisioned RA3</text>
+        <text class="s3cS" x="34" y="146">encrypted, its own key</text>
+        <text class="s3cH" x="674" y="92">consumer</text>
+        <text class="s3cS" x="674" y="110">lake 444455556666</text>
+        <text class="s3cS" x="674" y="128">Serverless</text>
+        <text class="s3cS" x="674" y="146">encrypted by default</text>
+
+        <text class="s3cH" x="286" y="72">Checked before data flows</text>
+        <text class="s3cL" x="314" y="100">producer cluster encrypted</text>
+        <text class="s3cL" x="314" y="128">consumer encrypted, any key</text>
+        <text class="s3cL" x="314" y="156">node type RG or RA3, or Serverless</text>
+        <text class="s3cL" x="314" y="184">publicly accessible consumer allowed?</text>
+        <text class="s3cB" x="280" y="240">a failed access check: rejected at query runtime</text>
+
+        <text class="s3cH" x="364" y="285">who pays for the query</text>
+        <text class="s3cB" x="130" y="300">storage, to the producer</text>
+        <text class="s3cB" x="580" y="300">compute and transfer, to the consumer</text>
+
+        <text class="s3cN" x="20" y="330">Both sides encrypted, keys may differ. The consumer pays to query; the producer pays to store.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - four checks stand between the two accounts, and the bill splits along the same line (Constructed Ironbark Freight example; the rules are AWS's)</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Encryption on both sides, not the same key<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The general considerations page is short and strict: "To share data across an AWS account, both the producer and consumer cluster must be encrypted." Then the part people get wrong in planning meetings: "However, they don't need to share the same encryption key." Each account keeps its own key.</p>
+        <p>Inside one account the rule is different. There, the two sides "must have the same encryption type": both encrypted or both not. Serverless takes the question off the table on its own side, because "Amazon Redshift Serverless is encrypted by default."</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The node type and public access<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>Node type.</strong> Older guidance says datashares need RA3 nodes. The current pages are wider: "You must use Serverless workgroups or provisioned clusters with RG or RA3 node types to use this feature." The Serverless guide says the same about RG and RA3 clusters and Serverless workgroups. An older provisioned cluster on another node type cannot take part.</p>
+        <p><strong>Public access.</strong> <code>CREATE DATASHARE</code> takes an optional <code>PUBLICACCESSIBLE</code> setting that says whether the share may reach clusters reachable from the internet. "The default value for <code>SET PUBLICACCESSIBLE</code> is <code>FALSE</code>." The catch is when the check happens: "Queries from consumer clusters that don't meet security restrictions specified in datashare are rejected at query runtime." All five handshake steps succeed; the first SELECT fails.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Who pays, and who feels slow<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Because the data stays put, the bill splits along the account line. "The consumer is charged for all compute and cross-region data transfer fees required to query the producer's data." The producer keeps paying to store its tables, as it did before the share. If the two accounts are in different Regions, "Cross-Region data sharing includes additional cross-Region data-transfer charges."</p>
+        <p>Speed follows the same line: "The performance of the queries on shared data depends on the compute capacity of the consumer clusters." When the lake complains that shared queries are slow, the first place to look is the lake's own warehouse size, not the producer's. Numbers on price are out of scope here; the split is the lesson.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>When the consumer says no.</strong> The decline path is documented too: "When a consumer administrator declines a datashare, the datashare status on the producer cluster becomes Action required and Declined on the consumer cluster." In the API the same event shows as <code>REJECTED</code>, and a producer that withdraws its authorisation sees <code>DEAUTHORIZED</code>. A producer team watching only for Active can miss a decline for days; a status of Action required is the consumer account telling you something.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Run Ironbark's handshake</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">The widget below holds the five statements that open <code>shipments_share</code> from the warehouse account 111122223333 to the lake account 444455556666 (Constructed Ironbark Freight example). Each has a Run step button, and you may press them in any order. The widget keeps the producer status, refuses any step whose earlier step is missing, and tells you when the lake's analysts can finally query.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A timeline of five numbered steps, left to right. Above each step, who runs it: producer DB admin, producer DB admin, producer account admin, consumer account admin, consumer DB admin. Step 3 is filled orange. Below each step an empty dashed slot for the producer status you will write in.">
+        <defs>
+          <filter id="s3dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="71" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s3dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s3dM { font: 800 12px Inter, sans-serif; fill: #2A1620; text-anchor: middle; }
+          .s3dC { font: 400 11px Inter, sans-serif; fill: #6B4C5B; text-anchor: middle; }
+          .s3dA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s3dN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s3dA" x="30" y="26">WHO RUNS IT</text>
+        <text class="s3dC" x="100" y="54">producer</text>
+        <text class="s3dC" x="100" y="68">DB admin</text>
+        <text class="s3dC" x="260" y="54">producer</text>
+        <text class="s3dC" x="260" y="68">DB admin</text>
+        <text class="s3dC" x="420" y="54">producer</text>
+        <text class="s3dC" x="420" y="68">account admin</text>
+        <text class="s3dC" x="580" y="54">consumer</text>
+        <text class="s3dC" x="580" y="68">account admin</text>
+        <text class="s3dC" x="740" y="54">consumer</text>
+        <text class="s3dC" x="740" y="68">DB admin</text>
+
+        <g filter="url(#s3dSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M40 112 L840 112" marker-end="url(#s3dAr)"/>
+          <circle cx="100" cy="112" r="18" fill="#FBF0F5"/>
+          <circle cx="260" cy="112" r="18" fill="#FBF0F5"/>
+          <circle cx="420" cy="112" r="18" fill="#FF9900"/>
+          <circle cx="580" cy="112" r="18" fill="#FBF0F5"/>
+          <circle cx="740" cy="112" r="18" fill="#FBF0F5"/>
+          <g stroke-dasharray="5 5" fill="#FFFFFF">
+            <rect x="40" y="154" width="120" height="34" rx="8"/>
+            <rect x="200" y="154" width="120" height="34" rx="8"/>
+            <rect x="360" y="154" width="120" height="34" rx="8"/>
+            <rect x="520" y="154" width="120" height="34" rx="8"/>
+            <rect x="680" y="154" width="120" height="34" rx="8"/>
+          </g>
+        </g>
+
+        <text class="s3dM" x="100" y="116">1</text>
+        <text class="s3dM" x="260" y="116">2</text>
+        <text class="s3dM" x="420" y="116">3</text>
+        <text class="s3dM" x="580" y="116">4</text>
+        <text class="s3dM" x="740" y="116">5</text>
+        <text class="s3dA" x="30" y="146">PRODUCER STATUS AFTER THE STEP</text>
+
+        <text class="s3dN" x="20" y="214">Fill each slot as you press Run step. Step 3 is the one teams forget.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - five steps, four people, five empty slots for what the producer sees</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Read the five statements.</strong> Before pressing anything, read who runs each one and which account they sit in. The ARN and the namespace id are illustrative placeholders, exactly as the widget shows them.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · the five statements (constructed, illustrative placeholders)</span>-- 1 · producer database admin, warehouse 111122223333
+CREATE DATASHARE shipments_share;
+ALTER DATASHARE shipments_share ADD SCHEMA public;
+ALTER DATASHARE shipments_share ADD TABLE public.shipments;
+
+-- 2 · producer database admin, warehouse 111122223333
+GRANT USAGE ON DATASHARE shipments_share TO ACCOUNT '444455556666';
+
+# 3 · producer account admin, warehouse 111122223333
+aws redshift authorize-data-share \
+  --data-share-arn &lt;shipments_share ARN&gt; \
+  --consumer-identifier 444455556666
+
+# 4 · consumer account admin, lake 444455556666
+aws redshift associate-data-share-consumer \
+  --data-share-arn &lt;shipments_share ARN&gt; \
+  --associate-entire-account
+
+-- 5 · consumer database admin, lake 444455556666
+CREATE DATABASE shipments_db FROM DATASHARE shipments_share
+  OF ACCOUNT '111122223333' NAMESPACE '&lt;producer namespace id&gt;';
+GRANT USAGE ON DATABASE shipments_db TO ROLE lake_analyst;</div>
+      </div>
+    </div>
+
+    <div class="xas-bench" data-mode="handshake"></div>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Run them in order and fill the slots.</strong> Press Run step 1 to 5. After each press, write the producer status from the widget into the matching slot of the timeline above.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · what the widget prints after all five</span>Producer status: Active · lake analysts can query: yes, live, no copy
+Step 1: done. Status No consumers yet.
+Step 2: done. Status Pending authorization.
+Step 3: done. Status Authorized.
+Step 4: done. Status Active.
+Step 5: done. Status Active.</div>
+      </div>
+      <div class="step">
+        <p><strong>Notice when the query opens.</strong> The status reads Active after step 4, yet the analysts cannot query until step 5. Active means at least one consumer account has associated; the lake still needs a database created from the share and a grant to <code>lake_analyst</code>. Two people in the lake account, two separate jobs.</p>
+      </div>
+      <div class="step">
+        <p><strong>Skip the producer account.</strong> Press Start again, then Run step 1, Run step 2 and Run step 4, leaving out the authorisation.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · the out-of-order run</span>Producer status: Pending authorization · lake analysts can query: not yet
+Step 1: done. Status No consumers yet.
+Step 2: done. Status Pending authorization.
+Step 4: refused. It needs step 3 first.</div>
+        <p>The consumer account cannot accept what the producer account has not authorised. Two database admins agreeing in SQL is not enough; both account admins must also say yes.</p>
+      </div>
+      <div class="step">
+        <p><strong>Connect it to session 6.</strong> Rung 5 of the bench, "Datashare authorised and associated", is this handshake: it lifts the planned requests from 3 of 4 to 4 of 4. Session 6's break button authorises the wrong account id, 999988887777, and you will see the outside account get in while the lake's own query stops. Step 3 checks that the twelve digits are an account, not that it is the right one.</p>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>Read the status before you chase the query.</strong> When a shared query fails, ask the two consoles first. Pending authorization means the producer account admin; Available (Action required) means the consumer account admin; Active with no access means the consumer database admin, or one of the gate rules from Part 3.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 4</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Name the four people.</strong> For one table your team might share across accounts, write who would run each of the five steps. If two roles are the same person, note whether that is a convenience or a risk.</li>
+      <li><strong>Decide what to leave out.</strong> List the columns of that table the consumer should never see. Remember the consumer cannot add masking afterwards; the producer must leave them out.</li>
+      <li><strong>Check the gate.</strong> For both warehouses, write down the node type or Serverless, whether each is encrypted, and whether either is publicly accessible.</li>
+      <li><strong>Write the cost sentence.</strong> In one line, tell your finance partner which account pays to store the data and which pays to query it. Bring it to session 4, where we compare this with copying files into the lake.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and session 3 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · The lake account queries the warehouse's tables through a datashare: live, no copy. Who pays for the compute that runs the query?</p>
+      <button class="qopt" type="button">A · The producer, because it owns the data</button>
+      <button class="qopt" type="button">B · The consumer, which also pays any cross-Region transfer; the producer keeps paying for storage</button>
+      <button class="qopt" type="button">C · The two accounts split it evenly</button>
+      <button class="qopt" type="button">D · Nobody; data sharing has no compute cost</button>
+      <p class="qwhy">The considerations page: "The consumer is charged for all compute and cross-region data transfer fees required to query the producer's data." The data stays, so storage stays with the producer.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · Which admin authorises a cross-account datashare, and which associates it?</p>
+      <button class="qopt" type="button">A · The producer database admin authorises; the consumer database admin associates</button>
+      <button class="qopt" type="button">B · The consumer account admin authorises; the producer account admin associates</button>
+      <button class="qopt" type="button">C · One admin in the management account does both</button>
+      <button class="qopt" type="button">D · The producer account admin authorises; the consumer account admin associates</button>
+      <p class="qwhy">The two-way handshake is between the account admins: authorize-data-share runs from the producer account, associate-data-share-consumer from the consumer account. The database admins run the SQL on either side.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">3 · Which of these can a consumer NOT do with a datashare it received?</p>
+      <button class="qopt" type="button">A · Run SELECT on the shared tables</button>
+      <button class="qopt" type="button">B · Create a database from the datashare</button>
+      <button class="qopt" type="button">C · Put the shared objects into a new datashare of its own</button>
+      <button class="qopt" type="button">D · Grant usage on that database to one of its own roles</button>
+      <p class="qwhy">"You can't create a datashare on top of database objects created from an existing datashare." A consumer can only pass on data by copying it into a local table first, which makes it a copy.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon Redshift, data sharing overview and CREATE DATASHARE</span><span class="note">Logical container of objects, permissions and consumers; live data with no copy; transactional consistency; one database per datashare; consumers in this or other accounts; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon Redshift, sharing across accounts, producer and consumer admin pages</span><span class="note">Two-way handshake; share with the account as an entity; exact SQL; one consumer per GRANT; ADD ALL TABLES excludes future tables; WITH PERMISSIONS; SELECT only, no resharing; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AWS CLI reference, authorize-data-share and associate-data-share-consumer</span><span class="note">Synopsis and consumer identifier; whole-account association includes later namespaces; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon Redshift, data sharing considerations and the Serverless guide</span><span class="note">Both sides encrypted, keys may differ; RG or RA3 or Serverless; PUBLICACCESSIBLE default FALSE, rejected at query runtime; consumer pays compute and transfer; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon Redshift, datashare status and API status values</span><span class="note">Pending authorization, Authorized, Active; Available and Declined on the consumer; API enum values; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Writes through datashares, and stored procedures</span><span class="note">AWS pages disagree on both; taught as open questions, writes not practised here</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Redshift or Athena</span><span class="note">Linked to learn-aws, not retaught</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Ironbark Freight</span><span class="note">Constructed example; shipments_share, shipments_db, lake_analyst, the returns table story and the widget's first status label are invented for teaching</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Session 3 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>A datashare</b><span>A logical container of database objects, permissions and consumers. Live data, no copy, one database per share.</span></div>
+      <div class="cheat-item"><b>Five steps, four people</b><span>Producer DB admin creates and grants; producer account admin authorises; consumer account admin associates; consumer DB admin creates the database.</span></div>
+      <div class="cheat-item"><b>Read the status</b><span>Pending authorization: producer account's turn. Available (Action required): consumer account's turn. Active: at least one association.</span></div>
+      <div class="cheat-item"><b>The consumer cannot</b><span>Write in the read flow, reshare, change the share, or attach row, column or masking policies to shared objects.</span></div>
+      <div class="cheat-item"><b>The gate</b><span>Cross-account: both sides encrypted, keys may differ. RG or RA3, or Serverless. PUBLICACCESSIBLE defaults to FALSE.</span></div>
+      <div class="cheat-item"><b>Who pays</b><span>The consumer pays compute and cross-Region transfer; the producer pays storage. Query speed is the consumer's compute.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Unload to the lake. Session 4 takes the other road: the warehouse copies files into the lake bucket with UNLOAD, the lake's bucket policy and key policy both have to agree, and we weigh a copy against tonight's share.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Session 3 of 6 · learn-cross-account-data-sharing-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="02-both-sides-must-say-yes.html">← Prev: Both sides must say yes</a> &nbsp;·&nbsp; <a href="04-unload-to-the-lake.html">Next: Unload to the lake: S3 and KMS across accounts →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/xas-sample.js?v=2"></script>
+<script src="../assets/xas-live.js?v=3"></script>
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

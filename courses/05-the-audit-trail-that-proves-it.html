@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Session 5 of 6. One organization trail or a trail per account, which account records each cross-account call, Redshift audit logs, and the evidence pack behind a no-data-left-the-estate claim.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="The audit trail that proves it - learn cross-account data sharing with phoebe">
+<meta property="og:description" content="Session 5 of 6. A cross-account call can leave two records, one, or none. Learn which, and build the evidence pack.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/courses/05-the-audit-trail-that-proves-it.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The audit trail that proves it - learn cross-account data sharing with phoebe">
+<meta name="twitter:description" content="Session 5 of 6. Organization trails, who records what, and the evidence pack.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-cross-account-data-sharing-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Session 5 · The audit trail that proves it - learn cross-account data sharing with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=2">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-cross-account-data-sharing-with-phoebe</a> / Session 5 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Cross-Account Data Sharing with Phoebe · Session 5 of 6</div>
+    <h1>The audit trail <span class="accent">that proves it</span></h1>
+    <p class="sub">The nightly UNLOAD landed in the lake and the datashare query works. Then the auditor asks the question every data rule ends in: show me. Tonight we follow Ironbark's cross-account calls into the logs, learn which account keeps the record of each one (sometimes both, sometimes one, sometimes neither), and assemble the evidence pack behind the claim "no data left the estate", including the one hole no Ironbark log can fill.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Stretch</span>
+      <span class="chip audience">Data leaders and analysts who know the lake layers and have met IAM roles</span>
+      <span class="chip audience">Browser only, no AWS account needed</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · One trail or many, who records what, Redshift logs</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: six events, one account each</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Sessions 2 to 4 opened three doors: a role assumed across the line, a datashare authorised and associated, and an UNLOAD that writes into the lake with the lake's key. Each one needed both sides to say yes. Tonight asks the third part of the question that runs through all six sessions: where is the evidence? We stay with the Constructed Ironbark Freight example, its warehouse account (111122223333), lake account (444455556666) and audit account (777788889999). The logging rules are AWS's, read from the AWS documentation on 2026-11-30; which account keeps which record in the widget follows those rules, and the one place the documents run out is labelled "modelled".</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = do it yourself, in the page</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> Three rules that tell you which account records a cross-account call, six Ironbark events sorted into caller only, owner only, both and neither, and a one-paragraph evidence statement for the nightly UNLOAD that names the record behind each hop. Session 6 then shows rungs 1 to 5 of the bench leaving almost nothing durable, and rung 6 adding the organization trail.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers CloudTrail trails and organization trails</span>
+      <h2>One trail per account, or one for the organization</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">AWS CloudTrail records API calls (requests to an AWS service, such as "assume this role" or "write this object") as <strong>events</strong>. A <strong>trail</strong> is the configuration that keeps those events durably, as log files in an S3 bucket. The question for a multi-account platform is who owns the trail. If each account runs its own, the team being audited can edit the thing that audits it.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 364" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left panel, per-account trails: the warehouse, lake and audit accounts each have their own trail writing to their own bucket, and the warehouse team can edit or stop the warehouse trail. Right panel, one organization trail: the warehouse, lake and sandbox accounts all feed one organization trail created from the management account, which delivers to a bucket in the audit account 777788889999, filled orange; member accounts cannot change it or stop it.">
+        <defs>
+          <filter id="s5aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="51" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s5aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s5aH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s5aL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s5aS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s5aA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s5aB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s5aN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s5aA" x="30" y="28">PER-ACCOUNT TRAILS</text>
+        <text class="s5aA" x="466" y="28">ONE ORGANIZATION TRAIL</text>
+
+        <g filter="url(#s5aSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="40" width="400" height="270" rx="14" transform="rotate(-0.2 220 175)" fill="#FFFFFF"/>
+          <rect x="36" y="58" width="368" height="64" rx="10" transform="rotate(0.5 220 90)" fill="#FFFFFF"/>
+          <rect x="36" y="138" width="368" height="64" rx="10" transform="rotate(-0.5 220 170)" fill="#FFFFFF"/>
+          <rect x="36" y="218" width="368" height="64" rx="10" transform="rotate(0.4 220 250)" fill="#FFFFFF"/>
+          <rect x="200" y="72" width="84" height="36" rx="8" transform="rotate(-1 242 90)" fill="#FBF0F5"/>
+          <rect x="310" y="72" width="80" height="36" rx="8" transform="rotate(1 350 90)" fill="#FFFFFF"/>
+          <rect x="200" y="152" width="84" height="36" rx="8" transform="rotate(0.8 242 170)" fill="#FBF0F5"/>
+          <rect x="310" y="152" width="80" height="36" rx="8" transform="rotate(-0.8 350 170)" fill="#FFFFFF"/>
+          <rect x="200" y="232" width="84" height="36" rx="8" transform="rotate(-0.8 242 250)" fill="#FBF0F5"/>
+          <rect x="310" y="232" width="80" height="36" rx="8" transform="rotate(1 350 250)" fill="#FFFFFF"/>
+          <path d="M288 90 L304 90" marker-end="url(#s5aAr)"/>
+          <path d="M288 170 L304 170" marker-end="url(#s5aAr)"/>
+          <path d="M288 250 L304 250" marker-end="url(#s5aAr)"/>
+
+          <rect x="456" y="40" width="404" height="270" rx="14" transform="rotate(0.2 658 175)" fill="#FFFFFF"/>
+          <rect x="472" y="58" width="116" height="50" rx="10" transform="rotate(-1 530 83)" fill="#FFFFFF"/>
+          <rect x="600" y="58" width="116" height="50" rx="10" transform="rotate(0.8 658 83)" fill="#FFFFFF"/>
+          <rect x="728" y="58" width="116" height="50" rx="10" transform="rotate(-0.7 786 83)" fill="#FFFFFF"/>
+          <rect x="560" y="136" width="200" height="50" rx="10" transform="rotate(0.6 660 161)" fill="#FBF0F5"/>
+          <path d="M530 112 L596 132" marker-end="url(#s5aAr)"/>
+          <path d="M658 112 L658 130" marker-end="url(#s5aAr)"/>
+          <path d="M786 112 L722 132" marker-end="url(#s5aAr)"/>
+          <rect x="500" y="208" width="340" height="94" rx="12" transform="rotate(-0.3 670 255)" fill="#FFFFFF"/>
+          <rect x="516" y="234" width="158" height="48" rx="10" transform="rotate(-1 595 258)" fill="#FF9900"/>
+          <path d="M620 190 L600 228" marker-end="url(#s5aAr)"/>
+        </g>
+
+        <text class="s5aH" x="50" y="84">warehouse</text>
+        <text class="s5aS" x="50" y="101">111122223333</text>
+        <text class="s5aL" x="216" y="95">trail</text>
+        <text class="s5aL" x="322" y="95">bucket</text>
+        <text class="s5aH" x="50" y="164">lake</text>
+        <text class="s5aS" x="50" y="181">444455556666</text>
+        <text class="s5aL" x="216" y="175">trail</text>
+        <text class="s5aL" x="322" y="175">bucket</text>
+        <text class="s5aH" x="50" y="244">audit</text>
+        <text class="s5aS" x="50" y="261">777788889999</text>
+        <text class="s5aL" x="216" y="255">trail</text>
+        <text class="s5aL" x="322" y="255">bucket</text>
+        <text class="s5aB" x="36" y="300">the warehouse team can edit or stop the warehouse trail</text>
+
+        <text class="s5aH" x="484" y="80">warehouse</text>
+        <text class="s5aS" x="484" y="96">111122223333</text>
+        <text class="s5aH" x="612" y="80">lake</text>
+        <text class="s5aS" x="612" y="96">444455556666</text>
+        <text class="s5aH" x="740" y="80">sandbox</text>
+        <text class="s5aS" x="740" y="96">123456789012</text>
+        <text class="s5aH" x="574" y="158">organization trail</text>
+        <text class="s5aS" x="574" y="175">from the management account</text>
+        <text class="s5aH" x="530" y="255">audit bucket</text>
+        <text class="s5aL" x="530" y="272">all accounts' logs</text>
+        <text class="s5aA" x="690" y="232">AUDIT ACCOUNT</text>
+        <text class="s5aS" x="690" y="248">777788889999</text>
+        <text class="s5aB" x="690" y="270">members cannot</text>
+        <text class="s5aB" x="690" y="286">change or stop it</text>
+
+        <text class="s5aN" x="20" y="334">Per-account trails sit with the teams they watch; the organization trail sits where no member can edit it.</text>
+        <text class="s5aS" x="20" y="354">Accounts, ids and the audit bucket: the Constructed Ironbark Freight example. The trail rules are AWS's.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the evidence is only as trustworthy as the account that holds it; the orange bucket is the one no audited team can touch</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>What a trail keeps, and what it leaves out<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>CloudTrail sorts events into two kinds. <strong>Management events</strong> are calls that configure or control things: assuming a role, creating a key, authorising a datashare. <strong>Data events</strong> are calls on the data itself, such as reading or writing an S3 object. The default is lopsided: "By default, trails and event data stores log management events and don't include data or Insights events."</p>
+        <table class="clean">
+          <tr><th>What you look at</th><th>What it holds</th></tr>
+          <tr><td><strong>Event history</strong> (in every account, no set-up)</td><td>The last 90 days of management events. "The CloudTrail Event history feature supports only management events." An S3 write never appears here.</td></tr>
+          <tr><td><strong>A trail</strong> (configured)</td><td>Management events by default, kept as log files in an S3 bucket for as long as the bucket keeps them. Data events only if you switch them on: "By default, trails and event data stores do not log data events."</td></tr>
+        </table>
+        <p>So the first audit finding at most platforms is not a missing record of a breach. It is that the write everyone cares about was never configured to be recorded at all.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The organization trail<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>An AWS Organizations organization can run one trail for everyone: CloudTrail lets you create "a trail that logs all events for all AWS accounts in that organization." Four properties make it the evidence trail:</p>
+        <ol>
+          <li><strong>Who creates it.</strong> Only the management account or a delegated administrator account. Ironbark's management account is 333333333333 (constructed).</li>
+          <li><strong>What it covers.</strong> "Organization trails log events for the management account and all member accounts in the organization." A new account that joins is covered without anyone remembering to add it.</li>
+          <li><strong>What members cannot do.</strong> Member accounts can see it, but "users in member accounts do not have sufficient permissions to delete organization trails, turn logging on or off, change what types of events are logged".</li>
+          <li><strong>Where it lands.</strong> One S3 bucket, with a folder per organization and a subfolder per account. And the bucket need not live in the management account: "You can have CloudTrail deliver log files from multiple AWS accounts into a single Amazon S3 bucket", including a bucket owned by another account, with a cross-account bucket policy.</li>
+        </ol>
+        <p>Ironbark (constructed) delivers its organization trail to a bucket in the audit account, 777788889999. Some teams call that a log archive account; the AWS pages read for these sessions do not use that name, so here it is simply the audit account.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Reading the logs is a permission too<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A trail's bucket is an S3 bucket like any other, and the both-sides rule from session 2 applies to whoever reads it. For an organization trail, "by default, only the management account has access to the Amazon S3 bucket for the trail, and the logs contained within it." Ironbark's evidence collector role in the audit account reads the bucket its own account owns; a lake analyst who wants to see the lake's records has to be granted that, deliberately.</p>
+        <p>CloudTrail can also send events to CloudWatch for alarms and searches. That is taught in <a href="https://phoebefu6.github.io/learn-aws-foundation-with-phoebe/courses/06-cloudwatch-and-the-reachability-bench.html">AWS Foundation, session 6</a>; here we only need the trail and its bucket.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>Event history looks like an audit log until you need it.</strong> Every account has a CloudTrail event history page with recent events and no set-up. It is tempting to call that the audit trail. But it holds 90 days at most, and "The CloudTrail Event history feature supports only management events." The night an UNLOAD wrote the wrong files is not in it, and neither is any night more than 90 days ago. A trail with a bucket is the only durable record.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers cross-account events</span>
+      <h2>Which account records what</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A cross-account request touches two accounts, so it can leave a record in the caller's account, in the owner's account, in both, or in neither. AWS documents a different answer for each kind of call. Three rules cover Ironbark's three doors: a role assumption, a KMS call, and an S3 write.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 358" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A grid with three columns: the request, the caller's account and the owner's account. Row 1, AssumeRole by the audit collector into the lake: recorded in both, with the same sharedEventID. Row 2, GenerateDataKey by the warehouse UNLOAD on the lake key: recorded in both. Row 3, PutObject by the warehouse into the lake bucket: recorded in each account only if its trail logs data events. Row 4, filled orange, a denied AssumeRole by the sandbox admin: recorded in the caller's account, not recorded in the lake.">
+        <defs>
+          <filter id="s5bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="57" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+        </defs>
+        <style>
+          .s5bH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s5bL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s5bS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s5bA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s5bN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s5bA" x="30" y="34">THE REQUEST (CONSTRUCTED IRONBARK)</text>
+        <text class="s5bA" x="552" y="34">CALLER'S ACCOUNT</text>
+        <text class="s5bA" x="722" y="34">OWNER'S ACCOUNT</text>
+
+        <g filter="url(#s5bSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="48" width="500" height="56" rx="10" transform="rotate(0.2 270 76)" fill="#FFFFFF"/>
+          <rect x="540" y="48" width="150" height="56" rx="10" transform="rotate(-0.8 615 76)" fill="#FBF0F5"/>
+          <rect x="710" y="48" width="150" height="56" rx="10" transform="rotate(0.8 785 76)" fill="#FBF0F5"/>
+          <rect x="20" y="112" width="500" height="56" rx="10" transform="rotate(-0.2 270 140)" fill="#FFFFFF"/>
+          <rect x="540" y="112" width="150" height="56" rx="10" transform="rotate(0.7 615 140)" fill="#FBF0F5"/>
+          <rect x="710" y="112" width="150" height="56" rx="10" transform="rotate(-0.7 785 140)" fill="#FBF0F5"/>
+          <rect x="20" y="176" width="500" height="56" rx="10" transform="rotate(0.2 270 204)" fill="#FFFFFF"/>
+          <rect x="540" y="176" width="150" height="56" rx="10" transform="rotate(-0.6 615 204)" stroke-dasharray="6 5" fill="#FFFFFF"/>
+          <rect x="710" y="176" width="150" height="56" rx="10" transform="rotate(0.6 785 204)" stroke-dasharray="6 5" fill="#FFFFFF"/>
+          <rect x="20" y="240" width="500" height="56" rx="10" transform="rotate(-0.2 270 268)" fill="#FF9900"/>
+          <rect x="540" y="240" width="150" height="56" rx="10" transform="rotate(0.8 615 268)" fill="#FF9900"/>
+          <rect x="710" y="240" width="150" height="56" rx="10" transform="rotate(-0.8 785 268)" fill="#FF9900"/>
+        </g>
+
+        <text class="s5bH" x="36" y="72">1 · AssumeRole: audit collector into the lake's evidence reader</text>
+        <text class="s5bS" x="36" y="89">caller audit 777788889999 · owner lake 444455556666</text>
+        <text class="s5bL" x="556" y="72">recorded</text>
+        <text class="s5bS" x="556" y="89">user or role ARN</text>
+        <text class="s5bL" x="726" y="72">recorded</text>
+        <text class="s5bS" x="726" y="89">principal ID only</text>
+
+        <text class="s5bH" x="36" y="136">2 · GenerateDataKey: the UNLOAD asks the lake key for a data key</text>
+        <text class="s5bS" x="36" y="153">caller warehouse 111122223333 · owner lake 444455556666</text>
+        <text class="s5bL" x="556" y="136">recorded</text>
+        <text class="s5bS" x="556" y="153">management event</text>
+        <text class="s5bL" x="726" y="136">recorded</text>
+        <text class="s5bS" x="726" y="153">key owner's copy</text>
+
+        <text class="s5bH" x="36" y="200">3 · PutObject: the UNLOAD writes a file into the lake bucket</text>
+        <text class="s5bS" x="36" y="217">caller warehouse 111122223333 · owner lake · an S3 data event</text>
+        <text class="s5bL" x="556" y="200">if data events on</text>
+        <text class="s5bS" x="556" y="217">off by default</text>
+        <text class="s5bL" x="726" y="200">if data events on</text>
+        <text class="s5bS" x="726" y="217">off by default</text>
+
+        <text class="s5bH" x="36" y="264">4 · AssumeRole, denied: sandbox admin tries the evidence reader</text>
+        <text class="s5bL" x="36" y="281">caller sandbox 123456789012 · owner lake 444455556666</text>
+        <text class="s5bH" x="556" y="264">recorded</text>
+        <text class="s5bL" x="556" y="281">the denied call</text>
+        <text class="s5bH" x="726" y="264">not recorded</text>
+        <text class="s5bL" x="726" y="281">lake sees nothing</text>
+
+        <text class="s5bN" x="20" y="320">Management events land on both sides; data events land only where a trail logs them.</text>
+        <text class="s5bS" x="20" y="340">Row 4: a denied cross-account AssumeRole is never logged in the target account. The owner cannot see the attempt.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange row is the one that surprises owners: an attempt on their role leaves no trace in their own account</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Rule 1: a role assumption is logged on both sides<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>When a principal in one account assumes a role in another, the IAM guide says: "That operation is logged in the calling account and the account where the AWS STS operation is performed." (STS, the Security Token Service, is the AWS service that hands out a role's temporary credentials.)</p>
+        <p>The two records are not identical. In AWS's worked example the caller's record names the user, while the role account's record shows only the calling account and a principal ID. What ties them together is a field both carry, <code>sharedEventID</code>: the same value in both records means the same call. After that, "the principal then uses the role to perform other API calls in the assumed role's account", so the evidence collector's read of the manifest is logged in the lake, under the role's identity.</p>
+        <p>And the exception, which row 4 of the figure shows: "CloudTrail does not log denied AWS STS requests in the target account for cross-account role assumptions". When Ironbark's sandbox admin (constructed) tries the lake's evidence reader and is refused, the lake has no record of it. Only the sandbox's own trail does.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Rule 2: KMS calls are logged on both sides, refusals only with the caller<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The KMS guide states it directly: "Cross-account operations on KMS keys are logged in both the caller account and the KMS key owner account." When the nightly UNLOAD asks the lake key for a data key, the warehouse and the lake each get a GenerateDataKey record.</p>
+        <p>Refusals behave like denied role assumptions: "cross-account AWS KMS requests that are rejected because access is denied are logged only in the caller's account."</p>
+        <p>One more detail decides whether you have these records at all. KMS calls count as management events ("Because AWS KMS events are treated as management events"), so a default trail logs them. Encrypt, Decrypt and GenerateDataKey are more than 99 percent of KMS event volume, which is why some teams turn KMS events off. See the real-world box below.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Rule 3: S3 writes are data events, recorded only where someone logs them<span class="mini">1 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>GetObject and PutObject are data events, off by default. When one is switched on, the data events page says "Generally, both API callers and resource owners can receive events." Each side gets a record only if its own trail logs data events for that object:</p>
+        <ul>
+          <li>The owner's trail sees everyone: "Because you own the object, your trail also logs events when other accounts call the object."</li>
+          <li>The caller's trail sees only its own calls on someone else's object: "Your trail doesn't log events that occur in other accounts."</li>
+          <li>When both log it, you pay twice: "CloudTrail charges for two copies of the data event."</li>
+        </ul>
+        <p>For Ironbark that means the UNLOAD's file write leaves no record at all under per-account trails with default settings, a record only in the lake if only the lake logs data events, and records in both once the organization trail logs S3 data events.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Denied S3 calls and what the widget does not model<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>S3 has its own refusal detail. If a cross-account S3 call is refused, the caller's copy of the record can have the bucket owner's account id removed, while "The owner of the resource on which the API call was made still receives the full event."</p>
+        <p>The widget and the bench in session 6 do not model that redaction: they show a denied S3 data event as recorded on both sides, marked "(AccessDenied)". That column is modelled from the documented rules, and it says so on the widget.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The cost cut that deletes a hop.</strong> The CloudTrail guide warns that "AWS KMS actions such as Encrypt, Decrypt, and GenerateDataKey typically generate a large volume (more than 99%) of events", and a trail can be set to exclude KMS events altogether. It is a reasonable saving on a noisy trail. It also removes the only record that the UNLOAD used the lake's key. Before anyone ticks that box on the organization trail, ask which evidence statement still holds without it.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers Redshift audit logging and evidence</span>
+      <h2>Redshift audit logs and the evidence pack</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">CloudTrail records API calls. A query against a datashare is not an API call; it is SQL, run inside a Redshift database. So the last piece of evidence lives somewhere else: Redshift's own audit logs, in whichever account runs the query.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 410" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="An evidence pack drawn as a folder holding five sources: 1 AuthorizeDataShare events with every consumerIdentifier checked against the organization list, filled orange; 2 AssumeRole pairs matched by sharedEventID; 3 S3 data events on the lake bucket; 4 KMS calls on the lake key; 5 the Redshift user activity log. Arrows from sources 1 to 4 point to the audit account 777788889999, which holds the organization trail bucket. Source 5 points to the lake account 444455556666. Below, a dashed box marks the gap: an outside account 999988887777 querying on its own compute leaves no Ironbark log.">
+        <defs>
+          <filter id="s5cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="63" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="s5cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2A1620" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .s5cH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s5cL { font: 600 12px Inter, sans-serif; fill: #2A1620; }
+          .s5cS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s5cA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s5cB { font: 800 11px Inter, sans-serif; fill: #6B2847; }
+          .s5cN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s5cA" x="30" y="28">EVIDENCE PACK · "NO DATA LEFT THE ESTATE" (CONSTRUCTED)</text>
+
+        <g filter="url(#s5cSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 60 L20 330 L400 330 L400 60 L160 60 L144 42 L36 42 Z" fill="#FFFFFF"/>
+          <rect x="40" y="76" width="340" height="40" rx="8" transform="rotate(-0.6 210 96)" fill="#FF9900"/>
+          <rect x="40" y="126" width="340" height="40" rx="8" transform="rotate(0.5 210 146)" fill="#FBF0F5"/>
+          <rect x="40" y="176" width="340" height="40" rx="8" transform="rotate(-0.5 210 196)" fill="#FBF0F5"/>
+          <rect x="40" y="226" width="340" height="40" rx="8" transform="rotate(0.6 210 246)" fill="#FBF0F5"/>
+          <rect x="40" y="276" width="340" height="40" rx="8" transform="rotate(-0.4 210 296)" fill="#FBF0F5"/>
+          <rect x="520" y="70" width="340" height="150" rx="12" transform="rotate(0.3 690 145)" fill="#FFFFFF"/>
+          <rect x="520" y="240" width="340" height="70" rx="12" transform="rotate(-0.3 690 275)" fill="#FFFFFF"/>
+          <rect x="520" y="326" width="340" height="46" rx="12" transform="rotate(0.3 690 349)" stroke-dasharray="8 6" fill="#FFFFFF"/>
+          <path d="M386 96 L512 108" marker-end="url(#s5cAr)"/>
+          <path d="M386 146 L512 138" marker-end="url(#s5cAr)"/>
+          <path d="M386 196 L512 168" marker-end="url(#s5cAr)"/>
+          <path d="M386 246 L512 196" marker-end="url(#s5cAr)"/>
+          <path d="M386 296 L512 276" marker-end="url(#s5cAr)"/>
+        </g>
+
+        <text class="s5cH" x="54" y="93">1 · AuthorizeDataShare events</text>
+        <text class="s5cL" x="54" y="109">every consumerIdentifier in the org list</text>
+        <text class="s5cH" x="54" y="143">2 · AssumeRole pairs</text>
+        <text class="s5cS" x="54" y="159">matched by sharedEventID</text>
+        <text class="s5cH" x="54" y="193">3 · S3 data events, lake bucket</text>
+        <text class="s5cS" x="54" y="209">GetObject and PutObject</text>
+        <text class="s5cH" x="54" y="243">4 · KMS calls on the lake key</text>
+        <text class="s5cS" x="54" y="259">GenerateDataKey and Decrypt</text>
+        <text class="s5cH" x="54" y="293">5 · Redshift user activity log</text>
+        <text class="s5cS" x="54" y="309">queries on the datashare (modelled)</text>
+
+        <text class="s5cA" x="536" y="96">AUDIT ACCOUNT · 777788889999</text>
+        <text class="s5cL" x="536" y="120">organization trail bucket</text>
+        <text class="s5cS" x="536" y="138">holds sources 1 to 4</text>
+        <text class="s5cB" x="536" y="166">no audited team can change it</text>
+        <text class="s5cA" x="536" y="264">LAKE ACCOUNT · 444455556666</text>
+        <text class="s5cL" x="536" y="284">Redshift user activity log</text>
+        <text class="s5cS" x="536" y="300">the consumer's own log, source 5</text>
+        <text class="s5cB" x="536" y="345">GAP · OUTSIDE ACCOUNT 999988887777</text>
+        <text class="s5cS" x="536" y="362">its queries on its own compute: no Ironbark log</text>
+
+        <text class="s5cN" x="20" y="396">Five sources in two accounts. The orange check is what turns a pile of logs into the claim.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - four sources live in the audit account, one in the lake, and one question no Ironbark log can answer</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Redshift's three audit logs<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <table class="clean">
+          <tr><th>Log</th><th>What AWS says it holds</th></tr>
+          <tr><td><strong>Connection log</strong></td><td>"Logs authentication attempts, connections, and disconnections."</td></tr>
+          <tr><td><strong>User log</strong></td><td>"Logs information about changes to database user definitions."</td></tr>
+          <tr><td><strong>User activity log</strong></td><td>"Logs each query before it's run on the database."</td></tr>
+        </table>
+        <p>None of them is on unless someone turns it on: "Audit logging is not turned on by default in Amazon Redshift." The user activity log needs a second switch as well, a database parameter that defaults to false: "For the user activity log, you must also enable the <code>enable_user_activity_logging</code> database parameter."</p>
+        <p>The logs go to an S3 bucket or to CloudWatch. A provisioned cluster can use either; Serverless cannot write log files: "When you collect audit logging data for Amazon Redshift Serverless, it can't be sent to log files, only to CloudWatch." An S3 log bucket has two constraints: SSE-S3 encryption only, and S3 Object Lock turned off.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Datashares in CloudTrail, and where the record runs out<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Redshift's API calls do go to CloudTrail: "CloudTrail captures all API calls for Amazon Redshift as events." Data sharing is named explicitly: "All Amazon Redshift, Amazon Redshift Serverless, Data API, data sharing, and query editor v2 actions are logged by CloudTrail." The Redshift logging page prints a sample <code>AuthorizeDataShare</code> event, with the datashare's ARN, the consumer identifier and the status AUTHORIZED. Below is an abbreviated version in Ironbark's terms.</p>
+        <div class="prompt-box"><span class="label">AuthorizeDataShare record, abbreviated (illustrative, constructed)</span>{
+  "eventSource": "redshift.amazonaws.com",
+  "eventName": "AuthorizeDataShare",
+  "recipientAccountId": "111122223333",
+  "requestParameters": {
+    "dataShareArn": "arn:aws:redshift:ap-southeast-2:111122223333:datashare:...",
+    "consumerIdentifier": "444455556666"
+  },
+  "responseElements": { "status": "AUTHORIZED", ... }
+}</div>
+        <p>Read <code>consumerIdentifier</code> first. It is the account the warehouse authorised, and nothing checked that it belongs to Ironbark's organization (session 6 types a wrong one on purpose).</p>
+        <p>Now the honest limit. No AWS page read for these sessions says whether SQL statements such as <code>CREATE DATASHARE</code> appear in CloudTrail. A query against a datashare is SQL, run on the consumer's compute, so the widget and the bench record it only in the consumer's Redshift user activity log, when that log is on. That is modelled, not quoted: an inference from "Logs each query before it's run" and from the query not being an API call.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>The evidence pack, source by source<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Ironbark's data rule (constructed) says data never leaves the estate. Here is what the audit team puts in front of an auditor to back that claim, and the one thing it cannot show.</p>
+        <table class="clean">
+          <tr><th>Source</th><th>Where it lives</th><th>What it proves</th></tr>
+          <tr><td><strong>1 · AuthorizeDataShare events</strong> from the organization trail</td><td>Audit account</td><td>Every account any datashare was authorised to. Check every <code>consumerIdentifier</code> against the organization's account list: this is the check that catches a share to an outside account.</td></tr>
+          <tr><td><strong>2 · AssumeRole pairs</strong></td><td>Audit account</td><td>Who crossed into which role. Match the caller's and owner's records by <code>sharedEventID</code>; a caller record with no partner may be a denied attempt.</td></tr>
+          <tr><td><strong>3 · S3 data events on the lake bucket</strong></td><td>Audit account</td><td>Which accounts read or wrote files, if the organization trail logs S3 data events.</td></tr>
+          <tr><td><strong>4 · KMS calls on the lake key</strong></td><td>Audit account</td><td>Which accounts used the key to write or read encrypted files.</td></tr>
+          <tr><td><strong>5 · Redshift user activity log</strong></td><td>Lake account (the consumer)</td><td>The queries the lake ran against the datashare (modelled, see above).</td></tr>
+          <tr><td><strong>The gap</strong></td><td>Nowhere at Ironbark</td><td>If a share were authorised to an outside account, that account's queries run on its own compute and land in its own logs. No Ironbark log records them. Session 6 breaks the bench exactly this way.</td></tr>
+        </table>
+        <p>That gap is why source 1 matters most. Ironbark cannot see what an outside consumer did with a share; it can prove that no share was ever authorised to one.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The SQL that is not there.</strong> Teams that run queries through the Redshift Data API often expect CloudTrail to show what was asked. It shows that a statement ran, not what it said: AWS's sample ExecuteStatement event prints the SQL field as <code>***OMITTED***</code>. If the question is "what did they query", the answer is in the Redshift user activity log, which only exists if someone turned on audit logging and the parameter before the night in question.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Six events: which account keeps the record?</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Six events from Ironbark's nightly UNLOAD and its audit run (Constructed Ironbark Freight example). For each one, decide where a record lands: the caller's account only, the owner's account only, both, or neither. The widget computes the answer from the same record rules as the session 6 bench and shows you the accounts it used.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 274" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six numbered event cards in a row: 1 AssumeRole, 2 GenerateDataKey, 3 PutObject, 4 PutObject, 5 AssumeRole, 6 PutObject. Below them four bins: caller's account only, owner's account only, both accounts, neither.">
+        <defs>
+          <filter id="s5dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="67" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+        </defs>
+        <style>
+          .s5dH { font: 800 12px Inter, sans-serif; fill: #2A1620; }
+          .s5dL { font: 800 12px Inter, sans-serif; fill: #2A1620; text-anchor: middle; }
+          .s5dT { font: 600 11px Inter, sans-serif; fill: #2A1620; text-anchor: middle; }
+          .s5dS { font: 400 11px Inter, sans-serif; fill: #6B4C5B; }
+          .s5dA { font: 700 11px Inter, sans-serif; fill: #94395F; }
+          .s5dN { font: 400 12px Inter, sans-serif; fill: #6B4C5B; }
+        </style>
+
+        <text class="s5dA" x="30" y="30">SIX EVENTS FROM THE NIGHTLY UNLOAD AND THE AUDIT RUN (CONSTRUCTED)</text>
+        <text class="s5dA" x="30" y="136">FOUR BINS</text>
+
+        <g filter="url(#s5dSk)" fill="none" stroke="#2A1620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="25" y="44" width="120" height="60" rx="10" transform="rotate(-1 85 74)" fill="#FF9900"/>
+          <rect x="165" y="44" width="120" height="60" rx="10" transform="rotate(0.9 225 74)" fill="#FF9900"/>
+          <rect x="305" y="44" width="120" height="60" rx="10" transform="rotate(-0.8 365 74)" fill="#FF9900"/>
+          <rect x="445" y="44" width="120" height="60" rx="10" transform="rotate(1 505 74)" fill="#FF9900"/>
+          <rect x="585" y="44" width="120" height="60" rx="10" transform="rotate(-0.9 645 74)" fill="#FF9900"/>
+          <rect x="725" y="44" width="120" height="60" rx="10" transform="rotate(0.8 785 74)" fill="#FF9900"/>
+          <rect x="25" y="148" width="195" height="88" rx="12" transform="rotate(-0.3 122 192)" fill="#FBF0F5"/>
+          <rect x="232" y="148" width="195" height="88" rx="12" transform="rotate(0.3 329 192)" fill="#FBF0F5"/>
+          <rect x="439" y="148" width="195" height="88" rx="12" transform="rotate(-0.3 536 192)" fill="#FBF0F5"/>
+          <rect x="646" y="148" width="195" height="88" rx="12" transform="rotate(0.3 743 192)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="s5dL" x="85" y="68">1</text>
+        <text class="s5dT" x="85" y="88">AssumeRole</text>
+        <text class="s5dL" x="225" y="68">2</text>
+        <text class="s5dT" x="225" y="88">GenerateDataKey</text>
+        <text class="s5dL" x="365" y="68">3</text>
+        <text class="s5dT" x="365" y="88">PutObject</text>
+        <text class="s5dL" x="505" y="68">4</text>
+        <text class="s5dT" x="505" y="88">PutObject</text>
+        <text class="s5dL" x="645" y="68">5</text>
+        <text class="s5dT" x="645" y="88">AssumeRole</text>
+        <text class="s5dL" x="785" y="68">6</text>
+        <text class="s5dT" x="785" y="88">PutObject</text>
+
+        <text class="s5dH" x="41" y="176">Caller's account only</text>
+        <text class="s5dS" x="41" y="194">the request's own side</text>
+        <text class="s5dH" x="248" y="176">Owner's account only</text>
+        <text class="s5dS" x="248" y="194">the resource's account</text>
+        <text class="s5dH" x="455" y="176">Both accounts</text>
+        <text class="s5dS" x="455" y="194">one record on each side</text>
+        <text class="s5dH" x="662" y="176">Neither</text>
+        <text class="s5dS" x="662" y="194">no trail records it</text>
+
+        <text class="s5dN" x="25" y="262">Two call names repeat across the six. The set-up around the call decides the bin, not the call.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - same call names, different bins: what the trails are set to log decides where each record lands</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Predict all six before you click.</strong> Read the list and write your bin next to each. Say out loud which rule you are using: role assumption, KMS call, or S3 data event.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · six events, your predictions first (constructed)</span>1  AssumeRole: the audit collector becomes the lake's evidence reader
+2  GenerateDataKey: the nightly UNLOAD asks the lake key for a data key
+3  PutObject: the UNLOAD writes a file, per-account trails with management events only
+4  PutObject: the same write, organization trail with S3 data events on
+5  AssumeRole, denied: the sandbox admin tries the evidence reader
+6  PutObject: only the lake account's trail logs S3 data events
+
+My bins:  1 ____  2 ____  3 ____  4 ____  5 ____  6 ____</div>
+      </div>
+      <div class="step">
+        <p><strong>Click your answers.</strong> Each row has four buttons. The widget marks each match and names the caller and owner accounts it used, so a miss tells you which side you forgot.</p>
+      </div>
+    </div>
+
+    <div class="xas-bench" data-mode="events"></div>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Group them by rule.</strong> When all six match, rewrite them as three rules. Events 3, 4 and 6 are the same write; only the logging set-up changed, and the bin changed with it.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · the six events, grouped by rule</span>MANAGEMENT EVENT, CROSS-ACCOUNT   logged on both sides
+  1  AssumeRole by the audit collector            both
+  2  GenerateDataKey by the UNLOAD                both
+
+DATA EVENT                         logged only where a trail logs data events
+  3  PutObject, management events only            neither
+  4  PutObject, organization trail + S3 data      both
+  6  PutObject, only the lake logs S3 data        owner only
+
+DENIED STS CALL                    never logged in the target account
+  5  AssumeRole by the sandbox admin, refused     caller only</div>
+      </div>
+      <div class="step">
+        <p><strong>Write Ironbark's evidence statement for the nightly UNLOAD.</strong> One paragraph, naming the record that proves each hop and the account that holds it. Use this as a model, then rewrite it in your own words.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · evidence statement, nightly UNLOAD (constructed)</span>Each night the warehouse account (111122223333) writes the shipments export
+into the lake bucket in 444455556666. Two hops cross the account line.
+Hop 1, the data key: a GenerateDataKey record on the lake key, logged in
+both accounts and delivered by the organization trail to the audit account
+(777788889999). Hop 2, the file write: a PutObject data event on the lake
+bucket, logged for both accounts because the organization trail logs S3 data
+events. Members cannot change or stop that trail. The UNLOAD statement itself
+is SQL; its record would be the warehouse's Redshift user activity log, if that log is on there.</div>
+      </div>
+      <div class="step">
+        <p><strong>Connect it to session 6.</strong> On the bench, rungs 1 to 5 build the access step by step and record almost nothing durable: at rung 5, <strong>0 of 4</strong> arrivals have a record of every hop. Rung 6 adds the organization guard and the organization trail, and the evidence reads <strong>4 of 4</strong> with every hop recorded and <strong>3 of 4</strong> in the audit account. The odd one out is the datashare query, whose record is the lake's Redshift user activity log: source 5 of tonight's evidence pack.</p>
+      </div>
+    </div>
+
+    <div class="callout tip">
+      <p><strong>Ask "which account, under which set-up" before "is it logged".</strong> "Is the UNLOAD logged?" has no single answer: events 3, 4 and 6 are the same write with three different answers. The useful question names the call, the account and the trail settings, and it is cheap to ask before an incident and impossible to fix after one.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 6</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find your trail's owner.</strong> For the accounts on your map from session 1, find out whether one organization trail covers them or each runs its own, and who can turn it off.</li>
+      <li><strong>Check one data event setting.</strong> Pick the bucket that matters most to you and ask whether any trail logs its S3 data events. If nobody knows, write that down: it is the finding.</li>
+      <li><strong>Sort two of your own calls.</strong> Take one cross-account call your platform makes and one that should be refused. Put each in caller only, owner only, both or neither, under your current set-up.</li>
+      <li><strong>Draft your evidence pack.</strong> For one claim your team makes about data (it stays in the estate, only one team reads it), list the sources that would prove it, the account each lives in, and the gap no log of yours can cover.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and session 5 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · Ironbark's sandbox admin tries to assume the lake's evidence reader role and is refused. Where is that attempt recorded?</p>
+      <button class="qopt" type="button">A · Only in the lake account, which owns the role</button>
+      <button class="qopt" type="button">B · In both accounts, linked by a sharedEventID</button>
+      <button class="qopt" type="button">C · Only in the sandbox account, the caller</button>
+      <button class="qopt" type="button">D · Nowhere: refused calls are never logged</button>
+      <p class="qwhy">CloudTrail does not log denied cross-account STS requests in the target account. The caller's trail keeps the attempt; the lake never sees it.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">2 · The nightly UNLOAD wrote files into the lake bucket, but neither account's trail shows the write. What is the most likely reason?</p>
+      <button class="qopt" type="button">A · UNLOAD writes bypass S3, so there is nothing to log</button>
+      <button class="qopt" type="button">B · PutObject is a data event, and trails do not log data events by default</button>
+      <button class="qopt" type="button">C · Cross-account writes are only logged in event history</button>
+      <button class="qopt" type="button">D · The KMS call replaced the S3 record</button>
+      <p class="qwhy">S3 object reads and writes are data events. Trails log management events by default and data events only when switched on, and event history supports only management events.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · Ironbark runs an organization trail. What can a user in the warehouse account, a member, NOT do to it?</p>
+      <button class="qopt" type="button">A · See that the trail exists</button>
+      <button class="qopt" type="button">B · Make API calls that the trail then records</button>
+      <button class="qopt" type="button">C · Look at the warehouse account's own event history</button>
+      <button class="qopt" type="button">D · Turn its logging off or change which types of events it logs</button>
+      <p class="qwhy">Member accounts can see an organization trail, but cannot delete it, turn logging on or off, or change what types of events are logged. That is what makes it evidence.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AWS CloudTrail User Guide, creating a trail for an organization</span><span class="note">Management account or delegated administrator; all member accounts; members cannot delete, stop or change it; one bucket, management account access by default; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AWS CloudTrail User Guide, receiving log files from multiple accounts</span><span class="note">Log files from many accounts in one bucket owned by another account; the owner still receives the full event on a refused S3 call; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AWS CloudTrail User Guide, logging management events and data events</span><span class="note">Management events by default, data events off; event history management events only; caller and owner can both receive S3 data events; two copies charged; KMS volume; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">IAM User Guide, logging IAM and AWS STS API calls with CloudTrail</span><span class="note">Cross-account AssumeRole logged in both accounts with a sharedEventID; denied requests not logged in the target; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AWS KMS Developer Guide, logging with CloudTrail</span><span class="note">Cross-account KMS operations logged in caller and key owner accounts; refusals only in the caller's; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon Redshift Management Guide, database audit logging</span><span class="note">Connection, user and user activity logs; off by default; enable_user_activity_logging; S3 or CloudWatch, Serverless CloudWatch only; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Amazon Redshift Management Guide, logging with CloudTrail</span><span class="note">Data sharing actions logged; the AuthorizeDataShare sample event; Data API SQL shown as omitted; read at source 2026-11-30</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The datashare query record</span><span class="note">Modelled: recorded only in the consumer's Redshift user activity log; no AWS page read says whether datashare SQL appears in CloudTrail</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">CloudWatch</span><span class="note">Named as a log destination; taught in AWS Foundation session 6</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Ironbark Freight</span><span class="note">Constructed example; its accounts, organization trail, audit bucket, six events and evidence statement are invented for teaching</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Session 5 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Defaults</b><span>Trails log management events by default. Data events, such as S3 GetObject and PutObject, are off until switched on.</span></div>
+      <div class="cheat-item"><b>Event history is not a trail</b><span>90 days, management events only. Durable evidence needs a trail and a bucket.</span></div>
+      <div class="cheat-item"><b>Organization trail</b><span>Created from the management account or a delegated administrator; covers every member; members cannot stop or change it.</span></div>
+      <div class="cheat-item"><b>Who records what</b><span>Cross-account AssumeRole and KMS calls: both accounts. S3 data events: only where a trail logs them.</span></div>
+      <div class="cheat-item"><b>Refusals stay with the caller</b><span>A denied cross-account AssumeRole or KMS call is logged only in the caller's account.</span></div>
+      <div class="cheat-item"><b>Redshift is separate</b><span>Audit logs are off by default; the user activity log needs a parameter too. Check every AuthorizeDataShare consumerIdentifier.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The cross-account path bench. Session 6 puts every door from sessions 2 to 5 into one engine: climb six rungs from one account to a guarded, fully logged estate, take the organization-wide shortcut, type the wrong account id, and read the scorecard as the evidence an auditor would ask for.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Session 5 of 6 · learn-cross-account-data-sharing-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="04-unload-to-the-lake.html">← Prev: Unload to the lake: S3 and KMS across accounts</a> &nbsp;·&nbsp; <a href="06-the-cross-account-path-bench.html">Next: The cross-account path bench →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/xas-sample.js?v=2"></script>
+<script src="../assets/xas-live.js?v=3"></script>
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>
